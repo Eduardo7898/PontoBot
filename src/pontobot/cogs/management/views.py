@@ -5,75 +5,19 @@ from typing import TYPE_CHECKING
 import discord
 
 from pontobot.i18n import resolve_lang, t
+from pontobot.utils.bot_personalization import get_system_color
 from pontobot.utils.views import OwnedView
+
+from .extra_views import RecruitmentConfigView, TicketsConfigView
+from .module_views import ModulesManagerView, SecurityConfigView, WelcomeConfigView
+from .personalization_view import PersonalizationConfigView
+from .presence_view import PresenceConfigView
 
 if TYPE_CHECKING:
     from .cog import Management
 
 logger = logging.getLogger(__name__)
 VIEW_TIMEOUT = 300
-
-
-class UserManagementView(OwnedView):
-    """View used for managing individual guild members."""
-
-    def __init__(self, cog: "Management", owner_id: int, lang: str = "en"):
-        super().__init__(owner_id=owner_id, timeout=VIEW_TIMEOUT)
-        self.cog = cog
-        self.lang = lang
-        self.selected_member = None
-
-        self.select_menu = discord.ui.UserSelect(
-            placeholder=t("management.user_mgmt_placeholder", lang=lang), min_values=1, max_values=1, row=0
-        )
-        self.select_menu.callback = self._user_select_callback
-        self.add_item(self.select_menu)
-
-        self.special_tag_btn.label = t("management.btn_special_tag", lang=lang)
-        self.back_button.label = t("management.btn_back_to_menu", lang=lang)
-
-    async def _user_select_callback(self, inter: discord.Interaction):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
-        self.selected_member = self.select_menu.values[0]
-
-        embed = discord.Embed(
-            title=t("management.user_mgmt_title", lang=lang),
-            description=t("management.user_mgmt_desc", lang=lang, member=self.selected_member.mention),
-            color=discord.Color.blue(),
-        )
-
-        self.special_tag_btn.disabled = False
-        await inter.response.edit_message(embed=embed, view=self)
-
-    @discord.ui.button(label="Special Tag", style=discord.ButtonStyle.primary, emoji="✨", row=1, disabled=True)
-    async def special_tag_btn(self, inter: discord.Interaction, button: discord.ui.Button):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
-        if not self.selected_member or not inter.guild:
-            return await inter.response.send_message(t("management.no_member_selected", lang=lang), ephemeral=True)
-
-        guild_data = await self.cog.db.get_guild(inter.guild.id)
-        special_role_id = guild_data.special_role_id if guild_data else None
-
-        role = inter.guild.get_role(special_role_id) if special_role_id else None
-        if not role:
-            return await inter.response.send_message(t("management.special_role_not_found", lang=lang), ephemeral=True)
-
-        try:
-            await self.selected_member.add_roles(role)
-            await inter.response.send_message(
-                t("management.special_tag_assigned", lang=lang, role=role.name, member=self.selected_member.mention),
-                ephemeral=True,
-            )
-        except discord.Forbidden:
-            await inter.response.send_message(t("management.role_perm_error", lang=lang), ephemeral=True)
-
-    @discord.ui.button(label="Back to Menu", style=discord.ButtonStyle.gray, emoji="⬅️", row=1)
-    async def back_button(self, inter: discord.Interaction, button: discord.ui.Button):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
-        await inter.response.edit_message(
-            embed=self.cog.get_main_embed(lang=lang), view=ManagementView(self.cog, owner_id=self.owner_id, lang=lang)
-        )
-        self.stop()
 
 
 class ManagementView(OwnedView):
@@ -91,10 +35,46 @@ class ManagementView(OwnedView):
             row=0,
             options=[
                 discord.SelectOption(
-                    label=t("management.cat_user_mgmt", lang=lang),
-                    description=t("management.cat_user_mgmt_desc", lang=lang),
-                    value="User Management",
-                    emoji="👥",
+                    label="Módulos (Ativar / Desativar)",
+                    description="Ativar ou desativar Segurança, Tickets, Presença, Boas-vindas e Equipe",
+                    value="Modules",
+                    emoji="🧩",
+                ),
+                discord.SelectOption(
+                    label="Config: Sistema de Segurança",
+                    description="Configurar Anti-Raid, Anti-Spam e canal de alertas",
+                    value="Security",
+                    emoji="🛡️",
+                ),
+                discord.SelectOption(
+                    label="Config: Sistema de Tickets",
+                    description="Configurar categorias, cargo de suporte e canal de logs",
+                    value="Tickets",
+                    emoji="🎫",
+                ),
+                discord.SelectOption(
+                    label="Config: Sistema de Presença",
+                    description="Configurar canal de ponto, cargo especial e status do módulo",
+                    value="Presence",
+                    emoji="⏰",
+                ),
+                discord.SelectOption(
+                    label="Config: Boas-vindas e Saídas",
+                    description="Configurar canais de entrada e saída de membros",
+                    value="Welcome",
+                    emoji="👋",
+                ),
+                discord.SelectOption(
+                    label="Config: Recrutamento de Equipe",
+                    description="Configurar canais, categoria e cargo de aprovação da Equipe",
+                    value="Recruitment",
+                    emoji="📋",
+                ),
+                discord.SelectOption(
+                    label="Personalização",
+                    description="Cor do sistema (painéis gerais) e frases de Status / Transmitindo",
+                    value="Personalization",
+                    emoji="🎨",
                 ),
                 discord.SelectOption(
                     label=t("management.cat_activity_logs", lang=lang),
@@ -123,16 +103,38 @@ class ManagementView(OwnedView):
         target_view = self
 
         match self.dropdown.values[0]:
-            case "User Management":
-                embed.title = t("management.user_mgmt_dashboard_title", lang=lang)
-                embed.description = t("management.user_mgmt_dashboard_desc", lang=lang)
-                embed.color = discord.Color.blue()
-                target_view = UserManagementView(self.cog, owner_id=self.owner_id, lang=lang)
+            case "Modules" if inter.guild:
+                embed = await ModulesManagerView.build_embed(inter.guild)
+                target_view = ModulesManagerView(self.cog, owner_id=self.owner_id, lang=lang)
+
+            case "Security" if inter.guild:
+                embed = await SecurityConfigView.build_embed(inter.guild)
+                target_view = SecurityConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+
+            case "Tickets" if inter.guild:
+                embed = await TicketsConfigView.build_embed(inter.guild)
+                target_view = TicketsConfigView(self.cog, owner_id=self.owner_id, lang=lang, guild_id=inter.guild.id)
+
+            case "Presence" if inter.guild:
+                embed = await PresenceConfigView.build_embed(inter.guild)
+                target_view = PresenceConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+
+            case "Welcome" if inter.guild:
+                embed = await WelcomeConfigView.build_embed(inter.guild)
+                target_view = WelcomeConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+
+            case "Recruitment" if inter.guild:
+                embed = await RecruitmentConfigView.build_embed(inter.guild)
+                target_view = RecruitmentConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+
+            case "Personalization" if inter.guild:
+                embed = await PersonalizationConfigView.build_embed(inter.guild)
+                target_view = PersonalizationConfigView(self.cog, owner_id=self.owner_id, lang=lang)
 
             case "Bot Activity Logs":
                 embed.title = t("management.logs_title", lang=lang)
                 embed.description = f"```yaml\n{self.cog._get_last_logs()}```"
-                embed.color = discord.Color.dark_gray()
+                embed.color = get_system_color()
 
         await inter.response.edit_message(embed=embed, view=target_view)
 

@@ -67,7 +67,7 @@ src/pontobot/
 │   └── management/                  # Manager role telemetry, status dashboard, and raw log view (/management)
 │       ├── __init__.py              # Subpackage Cog registration
 │       ├── cog.py                   # Management Cog command definition
-│       └── views.py                 # Dashboard UI & User Management control panels
+│       └── views.py                 # Dashboard UI & configuration panels
 ├── database/                        # Database DAL & ORM layer
 │   ├── __init__.py                  # Exports DatabaseManager, get_tortoise_config, TORTOISE_ORM
 │   ├── config.py                    # get_tortoise_config & Aerich TORTOISE_ORM config

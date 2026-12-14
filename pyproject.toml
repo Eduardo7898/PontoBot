@@ -30,6 +30,9 @@ dependencies = [
 Homepage = "https://github.com/vinifreittas/PontoBot"
 Bug-Tracker = "https://github.com/vinifreittas/PontoBot/issues"
 
+[project.scripts]
+pontobot = "pontobot.cli:main"
+
 [dependency-groups]
 dev = [
     "pre-commit",

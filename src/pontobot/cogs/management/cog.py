@@ -9,6 +9,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from pontobot.i18n import resolve_lang, t
+from pontobot.utils.bot_personalization import get_system_color
 
 from .views import ManagementView
 
@@ -42,7 +43,7 @@ class Management(commands.Cog):
         embed = discord.Embed(
             title=t("management.title", lang=lang),
             description=t("management.description", lang=lang),
-            color=self.embed_colors.get("default", discord.Color.blue()),
+            color=get_system_color(),
         )
 
         status_msg = (

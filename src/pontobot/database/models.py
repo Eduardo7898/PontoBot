@@ -83,3 +83,76 @@ class Metadata(Model):
     class Meta:
         table = "metadata"
         unique_together = (("guild", "key"),)
+
+
+class GuildModuleConfig(Model):
+    """Configurações e flags de módulos ativáveis/desativáveis por servidor."""
+
+    guild_id = fields.BigIntField(primary_key=True)
+    mod_security_enabled = fields.BooleanField(default=True)
+    mod_tickets_enabled = fields.BooleanField(default=True)
+    mod_presence_enabled = fields.BooleanField(default=True)
+    mod_welcome_enabled = fields.BooleanField(default=True)
+    mod_recruitment_enabled = fields.BooleanField(default=True)
+
+    # Segurança
+    antiraid_channel_id = fields.BigIntField(null=True)
+    raid_protection_enabled = fields.BooleanField(default=True)
+    antiraid_punish_mode = fields.CharField(max_length=32, default="strip_roles")
+    anti_spam_enabled = fields.BooleanField(default=True)
+
+    # Boas-vindas e Saídas
+    welcome_channel_id = fields.BigIntField(null=True)
+    leave_channel_id = fields.BigIntField(null=True)
+    welcome_embed_color = fields.IntField(null=True)
+    welcome_banner_url = fields.TextField(null=True)
+
+    # Tickets
+    ticket_category_id = fields.BigIntField(null=True)
+    ticket_support_role_id = fields.BigIntField(null=True)
+    ticket_log_channel_id = fields.BigIntField(null=True)
+
+    # Recrutamento de Equipe
+    recruitment_team_role_id = fields.BigIntField(null=True)
+    recruitment_approved_role_id = fields.BigIntField(null=True)
+    recruitment_form_category_id = fields.BigIntField(null=True)
+    recruitment_answers_channel_id = fields.BigIntField(null=True)
+    recruitment_results_channel_id = fields.BigIntField(null=True)
+    recruitment_roblox_enabled = fields.BooleanField(default=True)
+
+    class Meta:
+        table = "guild_module_configs"
+
+
+class Ticket(Model):
+    """Registro de tickets abertos e fechados por servidor."""
+
+    id = fields.IntField(primary_key=True)
+    guild_id = fields.BigIntField(index=True)
+    ticket_number = fields.IntField()
+    channel_id = fields.BigIntField(null=True)
+    opener_id = fields.BigIntField(index=True)
+    staff_id = fields.BigIntField(null=True, index=True)
+    category = fields.CharField(max_length=64)
+    status = fields.CharField(max_length=20, default="open")
+    rating = fields.SmallIntField(null=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    closed_at = fields.DatetimeField(null=True)
+
+    class Meta:
+        table = "tickets"
+
+
+class TicketStaffStat(Model):
+    """Métricas de atendimento e avaliações da equipe em tickets."""
+
+    id = fields.IntField(primary_key=True)
+    guild_id = fields.BigIntField(index=True)
+    staff_id = fields.BigIntField(index=True)
+    atendimentos = fields.IntField(default=0)
+    total_ratings = fields.IntField(default=0)
+    rating_sum = fields.IntField(default=0)
+
+    class Meta:
+        table = "ticket_staff_stats"
+        unique_together = (("guild_id", "staff_id"),)

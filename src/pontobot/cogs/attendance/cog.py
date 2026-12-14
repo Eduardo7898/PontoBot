@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from pontobot.i18n import resolve_lang, t
 from pontobot.utils.embeds import create_base_embed, send_error_embed, truncate_text
+from pontobot.utils.modules import is_module_enabled, require_module_enabled
 
 from .helpers import (
     filter_dates_by_period,
@@ -47,6 +48,8 @@ class Attendance(commands.Cog):
         self._has_synced = True
         logger.info("🔄 Bot started. Running post-offline recovery routine...")
         for guild in self.bot.guilds:
+            if not await is_module_enabled(guild.id, "presence"):
+                continue
             if guild_data := await self.db.get_guild(guild.id):
                 await post_offline_recovery_routine(self.bot, guild, guild_data)
         logger.info("✅ Initial sync scan completed.")
@@ -64,6 +67,8 @@ class Attendance(commands.Cog):
     @commands.cooldown(1, 5, commands.BucketType.user)
     async def ponto(self, ctx: commands.Context) -> None:
         """Text alternative method to record presence parameters."""
+        if not ctx.guild or not await is_module_enabled(ctx.guild.id, "presence"):
+            return
         guild_data = await self.db.get_guild(ctx.guild.id)
         if not guild_data:
             lang = await self.bot.get_guild_language(ctx.guild.id) if ctx.guild else "en"
@@ -141,6 +146,8 @@ class Attendance(commands.Cog):
         self, interaction: discord.Interaction, user: discord.Member | None = None, period: str = "all"
     ) -> None:
         """Slash command processor for tracking analytics outputs."""
+        if not await require_module_enabled(interaction, "presence"):
+            return
         guild_data = await self.db.get_guild(interaction.guild.id)
         if not guild_data:
             lang_err = resolve_lang(locale=interaction.locale, ephemeral=True)
@@ -195,6 +202,8 @@ class Attendance(commands.Cog):
 
     @app_commands.command(name="ranking", description=app_commands.locale_str("commands.ranking.description"))
     async def ranking(self, interaction: discord.Interaction) -> None:
+        if not await require_module_enabled(interaction, "presence"):
+            return
         await interaction.response.defer(ephemeral=True)
         lang = resolve_lang(locale=interaction.locale, ephemeral=True)
 

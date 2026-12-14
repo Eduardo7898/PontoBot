@@ -6,14 +6,16 @@ from pathlib import Path
 
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from .database import DatabaseManager
 from .i18n import PontoBotTranslator, t
+from .utils.bot_personalization import STATUS_MAP, build_discord_activity, get_presence_settings
 from .utils.constants import EMBED_COLORS
 from .utils.logger import log_stream, setup_logging
 
 logger = logging.getLogger(__name__)
+TARGET_GUILD_ID = 1546763958201880670
 
 
 class PontoBot(commands.Bot):
@@ -26,7 +28,7 @@ class PontoBot(commands.Bot):
         intents.message_content = True
         intents.members = True
 
-        super().__init__(command_prefix="!", intents=intents)
+        super().__init__(command_prefix="!", intents=intents, case_insensitive=True)
 
         if sync_on_startup is None:
             sync_on_startup = os.environ.get("SYNC_COMMANDS", "false").lower() in ("true", "1", "yes")
@@ -41,6 +43,7 @@ class PontoBot(commands.Bot):
         self.start_time: float = time.time()
         self.has_errors: bool = False
         self.embed_colors: dict[str, int] = EMBED_COLORS
+        self._status_index: int = 0
 
         # Bind Error Callbacks
         self.log_stream.on_error_callback = self._mark_error
@@ -163,12 +166,39 @@ class PontoBot(commands.Bot):
         else:
             await interaction.followup.send(err_msg, ephemeral=True)
 
+    @tasks.loop(seconds=30)
+    async def rotate_presence(self) -> None:
+        guild = self.get_guild(TARGET_GUILD_ID)
+        guild_name = guild.name if guild else "Servidor"
+        member_count = (
+            guild.member_count
+            if guild and guild.member_count is not None
+            else (len(guild.members) if guild else 0)
+        )
+
+        cfg = get_presence_settings()
+        phrases = cfg["phrases"]
+        raw_phrase = phrases[self._status_index % len(phrases)]
+        self._status_index = (self._status_index + 1) % len(phrases)
+        phrase = raw_phrase.replace("{membros}", str(member_count)).replace("{servidor}", guild_name)
+        status = STATUS_MAP.get(cfg["status_type"], discord.Status.online)
+        activity = None if status == discord.Status.invisible else build_discord_activity(cfg["activity_type"], phrase)
+        await self.change_presence(status=status, activity=activity)
+
+    @rotate_presence.before_loop
+    async def before_rotate_presence(self) -> None:
+        await self.wait_until_ready()
+
     async def on_ready(self):
         """Handles the bot's successful connection to Discord."""
+        if not self.rotate_presence.is_running():
+            self.rotate_presence.start()
         logger.info("✅ Bot is online as: %s", self.user)
 
     async def close(self) -> None:
         """Gracefully shuts down external resources and disconnects the bot."""
+        if self.rotate_presence.is_running():
+            self.rotate_presence.cancel()
         logger.info("🛑 Bot is shutting down. Cleaning up resources...")
         await self.db.disconnect()
         logger.info("🔌 Database connection closed cleanly.")
