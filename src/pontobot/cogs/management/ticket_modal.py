@@ -13,6 +13,8 @@ from pontobot.cogs.tickets.options import (
 )
 from pontobot.utils.views import OwnedView
 
+from .ticket_category_modal import TicketCategoryMessageModal
+
 
 class TicketPanelTextModal(discord.ui.Modal, title="Editar Texto Central do Painel"):
     text_input = discord.ui.TextInput(
@@ -87,7 +89,9 @@ class TicketOptionModal(discord.ui.Modal):
         options = get_ticket_options(interaction.guild.id)
         if self.mode == "add":
             if len(options) >= 25:
-                return await interaction.response.send_message("❌ Limite máximo de 25 botões atingido.", ephemeral=True)
+                return await interaction.response.send_message(
+                    "❌ Limite máximo de 25 botões atingido.", ephemeral=True
+                )
             val = slugify_ticket_value(label, {o["value"] for o in options})
             options.append({"value": val, "label": label, "emoji": emoji, "description": desc})
             target_val = val
@@ -127,7 +131,9 @@ class TicketOptionsManagerView(OwnedView):
         self.parent_view = parent_view
         options = get_ticket_options(guild_id)
         values = [o["value"] for o in options]
-        self.selected_value: str | None = selected_value if selected_value in values else (values[0] if values else None)
+        self.selected_value: str | None = (
+            selected_value if selected_value in values else (values[0] if values else None)
+        )
 
         if options:
             select = discord.ui.Select(
@@ -154,7 +160,8 @@ class TicketOptionsManagerView(OwnedView):
         for idx, opt in enumerate(options, start=1):
             emoji = f"{opt['emoji']} " if opt.get("emoji") else ""
             desc = f"\n↳ *{opt['description']}*" if opt.get("description") else ""
-            lines.append(f"**{idx}.** {emoji}**{opt['label']}** (`{opt['value']}`){desc}")
+            msg_status = "Personalizada" if opt.get("ticket_message") else "Padrão"
+            lines.append(f"**{idx}.** {emoji}**{opt['label']}** (`{opt['value']}`) • 💬 `{msg_status}`{desc}")
         embed = discord.Embed(
             title=f"🔘 Botões do Painel de Tickets | {guild.name}",
             description="\n".join(lines) if lines else "*Nenhum botão configurado.*",
@@ -205,6 +212,16 @@ class TicketOptionsManagerView(OwnedView):
             guild_id=inter.guild.id,
         )
         await inter.response.edit_message(embed=await refreshed.build_embed(inter.guild), view=refreshed)
+
+    @discord.ui.button(label="Personalizar mensagem", style=discord.ButtonStyle.secondary, emoji="💬", row=2)
+    async def edit_message_btn(self, inter: discord.Interaction, button: discord.ui.Button) -> None:
+        if not inter.guild or not self.selected_value:
+            return await inter.response.send_message("⚠️ Selecione um botão primeiro.", ephemeral=True)
+        options = get_ticket_options(inter.guild.id)
+        current = next((o for o in options if o["value"] == self.selected_value), None)
+        if not current:
+            return await inter.response.send_message("❌ Botão não encontrado.", ephemeral=True)
+        await inter.response.send_modal(TicketCategoryMessageModal(self, existing=current))
 
     @discord.ui.button(label="Voltar", style=discord.ButtonStyle.secondary, emoji="⬅️", row=1)
     async def back_btn(self, inter: discord.Interaction, button: discord.ui.Button) -> None:

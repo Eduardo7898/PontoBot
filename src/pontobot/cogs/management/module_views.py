@@ -94,6 +94,11 @@ class ModulesManagerView(_BaseModuleSubView):
         embed.add_field(name="Módulos Disponíveis", value="\n".join(lines), inline=False)
         return embed
 
+    def _invalidate_security_cache(self, guild_id: int) -> None:
+        sec = self.cog.bot.get_cog("Security")
+        if sec and hasattr(sec, "invalidate_guild_cache"):
+            sec.invalidate_guild_cache(guild_id)
+
     async def _on_select(self, inter: discord.Interaction) -> None:
         if not inter.guild:
             return
@@ -102,19 +107,20 @@ class ModulesManagerView(_BaseModuleSubView):
         new_state = not get_module_state(cfg, key)
         await set_module_enabled(inter.guild.id, key, new_state)
         if key == "security":
-            sec = self.cog.bot.get_cog("Security")
-            if sec and hasattr(sec, "invalidate_guild_cache"):
-                sec.invalidate_guild_cache(inter.guild.id)
+            self._invalidate_security_cache(inter.guild.id)
         mod = MODULES_BY_KEY.get(key)
         await inter.response.edit_message(embed=await self.build_embed(inter.guild), view=self)
         if mod:
-            await inter.followup.send(f"{mod.emoji} **{mod.name}** agora está {_fmt_toggle(new_state)}.", ephemeral=True)
+            await inter.followup.send(
+                f"{mod.emoji} **{mod.name}** agora está {_fmt_toggle(new_state)}.", ephemeral=True
+            )
 
     @discord.ui.button(label="Ativar Todos", style=discord.ButtonStyle.success, emoji="✅", row=1)
     async def enable_all(self, inter: discord.Interaction, button: discord.ui.Button) -> None:
         if not inter.guild:
             return
         await update_guild_module_config(inter.guild.id, **{m.field_name: True for m in MODULES})
+        self._invalidate_security_cache(inter.guild.id)
         await inter.response.edit_message(embed=await self.build_embed(inter.guild), view=self)
 
     @discord.ui.button(label="Desativar Todos", style=discord.ButtonStyle.danger, emoji="⛔", row=1)
@@ -122,6 +128,7 @@ class ModulesManagerView(_BaseModuleSubView):
         if not inter.guild:
             return
         await update_guild_module_config(inter.guild.id, **{m.field_name: False for m in MODULES})
+        self._invalidate_security_cache(inter.guild.id)
         await inter.response.edit_message(embed=await self.build_embed(inter.guild), view=self)
 
 
@@ -130,8 +137,12 @@ class WelcomeConfigView(_BaseModuleSubView):
 
     def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
         super().__init__(cog, owner_id, lang)
-        w_ch = discord.ui.ChannelSelect(placeholder="Canal de Boas-vindas...", channel_types=[discord.ChannelType.text], row=0)
-        l_ch = discord.ui.ChannelSelect(placeholder="Canal de Saídas...", channel_types=[discord.ChannelType.text], row=1)
+        w_ch = discord.ui.ChannelSelect(
+            placeholder="Canal de Boas-vindas...", channel_types=[discord.ChannelType.text], row=0
+        )
+        l_ch = discord.ui.ChannelSelect(
+            placeholder="Canal de Saídas...", channel_types=[discord.ChannelType.text], row=1
+        )
         w_ch.callback = self._on_welcome_ch
         l_ch.callback = self._on_leave_ch
         self.add_item(w_ch)

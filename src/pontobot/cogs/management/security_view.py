@@ -44,13 +44,13 @@ class SecurityConfigView(OwnedView):
         self.add_item(back)
 
     async def _on_back(self, inter: discord.Interaction) -> None:
-        from .views import ManagementPanelView
+        from .views import ManagementView
 
-        if not inter.guild:
-            return
-        embed = await ManagementPanelView.build_home_embed(self.cog.bot, inter.guild)
-        view = ManagementPanelView(self.cog, inter.user.id, self.lang)
-        await inter.response.edit_message(embed=embed, view=view)
+        await inter.response.edit_message(
+            embed=self.cog.get_main_embed(lang=self.lang),
+            view=ManagementView(self.cog, owner_id=self.owner_id, lang=self.lang),
+        )
+        self.stop()
 
     @staticmethod
     async def build_embed(guild: discord.Guild) -> discord.Embed:

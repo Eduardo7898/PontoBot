@@ -2,7 +2,6 @@
 import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 import discord
 from discord import app_commands
@@ -21,6 +20,9 @@ from .helpers import (
     process_general_report,
     process_individual_report,
 )
+from .migration import upsert_daily_presence_log
+from .panel_view import PresencePanelView
+from .runtime import get_daily_log_message_id, safe_zoneinfo
 
 if TYPE_CHECKING:
     from pontobot import PontoBot
@@ -36,6 +38,7 @@ class Attendance(commands.Cog):
         self.db = self.bot.db
         self.embed_colors = self.bot.embed_colors
         self._has_synced: bool = False
+        self.bot.add_view(PresencePanelView())
 
     # -------------------------- Lifecycle Events --------------------------
 
@@ -52,6 +55,9 @@ class Attendance(commands.Cog):
                 continue
             if guild_data := await self.db.get_guild(guild.id):
                 await post_offline_recovery_routine(self.bot, guild, guild_data)
+                today = datetime.now(safe_zoneinfo(guild_data.timezone)).date()
+                if get_daily_log_message_id(guild.id, today.isoformat()) is not None:
+                    await upsert_daily_presence_log(self.bot, guild, guild_data, today)
         logger.info("✅ Initial sync scan completed.")
 
     @commands.Cog.listener()
@@ -61,63 +67,20 @@ class Attendance(commands.Cog):
         if guild_data := await self.db.get_guild(guild.id):
             await first_time_guild_onboarding(self.db, guild, guild_data)
 
-    # -------------------------- Commands --------------------------
-
-    @commands.command(name="ponto", aliases=["checkin"])
-    @commands.cooldown(1, 5, commands.BucketType.user)
-    async def ponto(self, ctx: commands.Context) -> None:
-        """Text alternative method to record presence parameters."""
-        if not ctx.guild or not await is_module_enabled(ctx.guild.id, "presence"):
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member) -> None:
+        """Remove o registro do membro apenas da guilda de saída, preservando configurações e outros servidores."""
+        await self.db.remove_member(member.guild.id, member.id)
+        if not await is_module_enabled(member.guild.id, "presence"):
             return
-        guild_data = await self.db.get_guild(ctx.guild.id)
+        guild_data = await self.db.get_guild(member.guild.id)
         if not guild_data:
-            lang = await self.bot.get_guild_language(ctx.guild.id) if ctx.guild else "en"
-            return await ctx.message.reply(t("common.unconfigured_guild_short", lang=lang), delete_after=10)
+            return
+        today = datetime.now(safe_zoneinfo(guild_data.timezone)).date()
+        if get_daily_log_message_id(member.guild.id, today.isoformat()) is not None:
+            await upsert_daily_presence_log(self.bot, member.guild, guild_data, today)
 
-        lang = guild_data.language
-
-        if ctx.channel.id != guild_data.clock_channel_id:
-            embed = create_base_embed(
-                self.embed_colors,
-                t("attendance.incorrect_channel_title", lang=lang),
-                t("attendance.incorrect_channel_desc", lang=lang),
-                "error",
-            )
-            return await ctx.message.reply(embed=embed, delete_after=10)
-
-        tz = ZoneInfo(guild_data.timezone)
-        now = datetime.now(tz)
-
-        member = await self.db.ensure_member(
-            ctx.guild.id, ctx.author.id, ctx.author.name, ctx.author.display_name, ctx.message.created_at.date()
-        )
-        if not await self.db.register_attendance(member, now):
-            embed = create_base_embed(
-                self.embed_colors,
-                t("attendance.duplicate_record_title", lang=lang),
-                t("attendance.duplicate_record_desc", lang=lang, user=ctx.author.mention),
-                "warning",
-            )
-            return await ctx.message.reply(embed=embed, delete_after=10)
-
-        await self.db.set_last_verification(ctx.guild.id, now)
-
-        success_embed = discord.Embed(
-            title=t("attendance.confirmed_title", lang=lang), color=self.embed_colors["success"], timestamp=now
-        )
-        success_embed.set_thumbnail(url=ctx.author.display_avatar.url)
-        success_embed.set_footer(text=t("attendance.footer", lang=lang))
-
-        fields = [
-            (t("attendance.field_member", lang=lang), ctx.author.mention),
-            (t("attendance.field_nickname", lang=lang), ctx.author.display_name),
-            (t("attendance.field_date", lang=lang), now.strftime("%d/%m/%Y")),
-            (t("attendance.field_time", lang=lang), now.strftime("%H:%M:%S")),
-        ]
-        for name, value in fields:
-            success_embed.add_field(name=name, value=value, inline=True)
-
-        await ctx.message.reply(embed=success_embed)
+    # -------------------------- Commands --------------------------
 
     async def period_autocomplete(
         self, interaction: discord.Interaction, current: str
@@ -166,7 +129,7 @@ class Attendance(commands.Cog):
                 self.embed_colors, interaction, t("common.permission_denied", lang=lang), desc
             )
 
-        tz = ZoneInfo(guild_data.timezone)
+        tz = safe_zoneinfo(guild_data.timezone)
 
         if period in ["all", "today", "7days", "30days"]:
             label_period = get_period_label(period, lang=lang)
@@ -201,6 +164,7 @@ class Attendance(commands.Cog):
             await process_individual_report(self, interaction, user, label_period, period, target_dates)
 
     @app_commands.command(name="ranking", description=app_commands.locale_str("commands.ranking.description"))
+    @app_commands.checks.cooldown(1, 5)
     async def ranking(self, interaction: discord.Interaction) -> None:
         if not await require_module_enabled(interaction, "presence"):
             return

@@ -70,7 +70,9 @@ class Recruitment(commands.Cog):
                 try:
                     msg = await self.bot.wait_for("message", timeout=600.0, check=check)
                 except TimeoutError:
-                    await canal.send("⏰ Tempo esgotado (10 minutos sem resposta). Este canal será excluído em 10 segundos.")
+                    await canal.send(
+                        "⏰ Tempo esgotado (10 minutos sem resposta). Este canal será excluído em 10 segundos."
+                    )
                     await asyncio.sleep(10)
                     await self._delete_channel(canal, "Tempo limite da candidatura expirado")
                     return
@@ -97,7 +99,9 @@ class Recruitment(commands.Cog):
                     color=panel_color,
                     timestamp=discord.utils.utcnow(),
                 )
-                ficha.set_author(name=f"{candidato.display_name} ({candidato.id})", icon_url=candidato.display_avatar.url)
+                ficha.set_author(
+                    name=f"{candidato.display_name} ({candidato.id})", icon_url=candidato.display_avatar.url
+                )
                 ficha.add_field(name="👤 Usuário", value=f"{candidato.mention}\n({candidato.id})", inline=False)
 
                 if config.recruitment_roblox_enabled:
@@ -134,7 +138,9 @@ class Recruitment(commands.Cog):
         finally:
             formularios_ativos.discard(candidato.id)
 
-    @app_commands.command(name="painel_equipe", description="Envia o painel de candidatura para a Equipe no canal atual.")
+    @app_commands.command(
+        name="painel_equipe", description="Envia o painel de candidatura para a Equipe no canal atual."
+    )
     @app_commands.guild_only()
     async def painel_equipe(self, interaction: discord.Interaction) -> None:
         if not interaction.guild or not isinstance(interaction.user, discord.Member):
@@ -164,12 +170,19 @@ class Recruitment(commands.Cog):
         ativos = len(formularios_ativos)
         formularios_ativos.clear()
         clear_all_candidate_statuses(interaction.guild.id)
+        config = await get_guild_module_config(interaction.guild.id)
+        form_cat_id = config.recruitment_form_category_id
         removidos = 0
         for canal in list(interaction.guild.text_channels):
-            if canal.name.startswith("form-"):
-                with contextlib.suppress(discord.Forbidden, discord.NotFound):
-                    await canal.delete(reason=f"Reset de candidaturas por {interaction.user}")
-                    removidos += 1
+            if not canal.name.startswith("form-"):
+                continue
+            in_form_cat = form_cat_id is not None and canal.category_id == form_cat_id
+            has_marker = (canal.topic or "").startswith("Formulário de recrutamento")
+            if form_cat_id is not None and not in_form_cat and not has_marker:
+                continue
+            with contextlib.suppress(discord.Forbidden, discord.NotFound):
+                await canal.delete(reason=f"Reset de candidaturas por {interaction.user}")
+                removidos += 1
         await interaction.followup.send(
             f"✅ Candidaturas resetadas! ({ativos} bloqueio(s) limpo(s) e {removidos} canal(is) `#form-*` removido(s).)",
             ephemeral=True,

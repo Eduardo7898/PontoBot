@@ -1,4 +1,5 @@
 # database/manager.py
+import contextlib
 import logging
 from datetime import date, datetime, time
 from pathlib import Path
@@ -21,6 +22,7 @@ class DatabaseManager:
     def __init__(self, db_path: str):
         self.db_path = db_path
         self.config = get_tortoise_config(db_url=db_path)
+        self._guild_cache: dict[int, Guild | None] = {}
 
     async def connect(self) -> None:
         """Initializes Tortoise ORM with centralized configurations."""
@@ -44,13 +46,23 @@ class DatabaseManager:
                 logger.error("❌ Aerich failed to upgrade or create the database: %s", upgrade_err)
                 raise
 
+            default_url = self.config.get("connections", {}).get("default", "")
+            if isinstance(default_url, str) and default_url.startswith("sqlite://") and ":memory:" not in default_url:
+                conn = Tortoise.get_connection("default")
+                await conn.execute_script(
+                    "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;"
+                )
+
             logger.info("💾 Database connection via Tortoise ORM established.")
         except Exception as e:
             logger.error("❌ Structural error connecting to database: %s", e)
+            with contextlib.suppress(Exception):
+                await Tortoise.close_connections()
             raise
 
     async def disconnect(self) -> None:
         """Safely closes all open database connections."""
+        self._guild_cache.clear()
         try:
             await Tortoise.close_connections()
             logger.info("💾 Database connections closed.")
@@ -59,9 +71,17 @@ class DatabaseManager:
 
     # ------- GUILD MANAGEMENT -------
 
+    def invalidate_guild_cache(self, guild_id: int) -> None:
+        """Clears cached guild configuration for a specific guild."""
+        self._guild_cache.pop(guild_id, None)
+
     async def get_guild(self, guild_id: int) -> Guild | None:
-        """Retrieves a specific guild from the database."""
-        return await Guild.get_or_none(guild_id=guild_id)
+        """Retrieves a specific guild from the database (cached in memory)."""
+        if guild_id in self._guild_cache:
+            return self._guild_cache[guild_id]
+        guild = await Guild.get_or_none(guild_id=guild_id)
+        self._guild_cache[guild_id] = guild
+        return guild
 
     async def add_guild(
         self,
@@ -73,7 +93,7 @@ class DatabaseManager:
         language: str,
     ) -> None:
         """Ensures a guild exists in the database, creating or updating it with given settings."""
-        await Guild.update_or_create(
+        guild, _ = await Guild.update_or_create(
             guild_id=guild_id,
             defaults={
                 "master_role_id": master_role_id,
@@ -83,9 +103,11 @@ class DatabaseManager:
                 "language": language,
             },
         )
+        self._guild_cache[guild_id] = guild
 
     async def remove_guild(self, guild_id: int) -> None:
         """Removes a guild from the database."""
+        self._guild_cache.pop(guild_id, None)
         await Guild.filter(guild_id=guild_id).delete()
 
     # ------- MEMBER MANAGEMENT -------
@@ -143,21 +165,7 @@ class DatabaseManager:
     async def get_attendance_for_period(
         self, guild_id: int, target_dates: list[date] | None = None
     ) -> dict[date, dict[int, datetime]]:
-        """Returns all attendance records for a guild grouped by date in a single query.
-
-        Solves the N+1 problem in ``_process_general_report`` by fetching all rows
-        up-front instead of issuing one query per day inside the rendering loop.
-
-        Args:
-            guild_id: The Discord guild ID to filter attendance records.
-            target_dates: Optional list of specific dates to filter. When ``None``,
-                all historical records for the guild are returned.
-
-        Returns:
-            A nested mapping ``{date: {user_id: checked_in_at}}`` where each key is
-            a calendar date and its value is a dict mapping Discord user IDs to their
-            check-in timestamp for that day.
-        """
+        """Returns all attendance records for a guild grouped by date in a single query."""
         query = Attendance.filter(member__guild_id=guild_id).prefetch_related("member__user")
         if target_dates:
             query = query.filter(date__in=target_dates)

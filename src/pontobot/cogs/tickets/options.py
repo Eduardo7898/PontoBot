@@ -58,6 +58,7 @@ def get_ticket_options(guild_id: int) -> list[dict[str, str]]:
                     "label": lbl[:80],
                     "emoji": str(item.get("emoji", "")).strip()[:16],
                     "description": str(item.get("description", "")).strip()[:100],
+                    "ticket_message": str(item.get("ticket_message", "")).strip()[:2000],
                 }
             )
         if cleaned:
@@ -106,6 +107,12 @@ def slugify_ticket_value(label: str, existing_values: set[str]) -> str:
     return candidate
 
 
+def get_ticket_panel_color(guild_id: int) -> int:
+    """Retorna a cor configurada no painel de tickets do servidor ou a cor padrão."""
+    saved = get_runtime_settings(guild_id).get("panel_color")
+    return saved if isinstance(saved, int) and 0 <= saved <= 0xFFFFFF else PANEL_COLOR
+
+
 async def get_ticket_panel_config(
     bot: discord.Client,
     guild_id: int,
@@ -125,12 +132,7 @@ async def get_ticket_panel_config(
             tz = ZoneInfo(guild_data.timezone)
     now = datetime.now(tz)
 
-    saved_color = runtime.get("panel_color")
-    panel_color = (
-        color
-        if color is not None
-        else (saved_color if isinstance(saved_color, int) and 0 <= saved_color <= 0xFFFFFF else PANEL_COLOR)
-    )
+    panel_color = color if color is not None else get_ticket_panel_color(guild_id)
     img = image_url if image_url is not None else runtime.get("image_url")
     valid_img = img.strip() if isinstance(img, str) and img.strip() else None
 

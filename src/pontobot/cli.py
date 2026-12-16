@@ -3,20 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import getpass
 import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 from .bot import PontoBot
-
-DEFAULT_REPO_URL = "https://github.com/Eduardo7898/PontoBot.git"
-
-
-def _is_android() -> bool:
-    return "TERMUX_VERSION" in os.environ or "ANDROID_ROOT" in os.environ
+from .utils.updater import DEFAULT_REPO_URL, run_bot_update
 
 
 def _load_dotenv_into_environ(env_path: Path) -> None:
@@ -79,35 +73,17 @@ def cmd_config() -> None:
 def cmd_update(repo: str = DEFAULT_REPO_URL) -> None:
     """Atualiza o PontoBot a partir do repositório GitHub."""
     print(f"🔄 Atualizando PontoBot a partir de {repo}...")
-    if Path(".git").is_dir() and shutil.which("git"):
-        try:
-            subprocess.run(["git", "pull", "--ff-only"], check=True)
-            print("✅ Repositório local atualizado via git pull!")
-            return
-        except subprocess.CalledProcessError:
-            print("⚠️ git pull falhou. Tentando atualizar pacote via uv/pip...")
 
-    uv_path = shutil.which("uv")
-    use_uv = uv_path is not None and not _is_android()
-    if use_uv and uv_path:
-        try:
-            subprocess.run([uv_path, "pip", "install", "--upgrade", f"git+{repo}"], check=True)
-            print("✅ PontoBot atualizado com sucesso via uv!")
-            return
-        except subprocess.CalledProcessError:
-            print("⚠️ Falha ao atualizar via uv. Tentando com pip...")
+    async def _on_progress(percent: int, msg: str) -> None:
+        print(f"[{percent:3d}%] {msg}")
 
-    cmd = [sys.executable, "-m", "pip", "install", "--upgrade", f"git+{repo}"]
-    try:
-        subprocess.run(cmd, check=True)
-        print("✅ PontoBot atualizado com sucesso via pip!")
-    except subprocess.CalledProcessError as err:
-        if sys.prefix == sys.base_prefix:
-            subprocess.run([*cmd, "--break-system-packages"], check=True)
-            print("✅ PontoBot atualizado com sucesso via pip!")
-        else:
-            print(f"❌ Falha ao atualizar: código {err.returncode}", file=sys.stderr)
-            sys.exit(err.returncode)
+    ok, summary, _ = asyncio.run(run_bot_update(on_progress=_on_progress, repo=repo))
+    clean_summary = summary.replace("```", "").strip()
+    if ok:
+        print(clean_summary)
+    else:
+        print(f"❌ {clean_summary}", file=sys.stderr)
+        sys.exit(1)
 
 
 def main(argv: list[str] | None = None) -> None:

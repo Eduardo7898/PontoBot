@@ -89,9 +89,24 @@ _ALLOWED_FIELDS = frozenset(
 )
 
 
+_MODULE_CONFIG_CACHE: dict[int, GuildModuleConfig] = {}
+
+
+def invalidate_module_config_cache(guild_id: int | None = None) -> None:
+    """Limpa o cache de configuração de módulos de um servidor ou de todos."""
+    if guild_id is None:
+        _MODULE_CONFIG_CACHE.clear()
+    else:
+        _MODULE_CONFIG_CACHE.pop(guild_id, None)
+
+
 async def get_guild_module_config(guild_id: int) -> GuildModuleConfig:
-    """Retorna a configuração de módulos do servidor, criando-a se não existir."""
+    """Retorna a configuração de módulos do servidor (com cache em memória)."""
+    cached = _MODULE_CONFIG_CACHE.get(guild_id)
+    if cached is not None:
+        return cached
     config, _ = await GuildModuleConfig.get_or_create(guild_id=guild_id)
+    _MODULE_CONFIG_CACHE[guild_id] = config
     return config
 
 
@@ -105,6 +120,7 @@ async def update_guild_module_config(guild_id: int, **kwargs: object) -> GuildMo
         setattr(config, key, value)
     if kwargs:
         await config.save(update_fields=list(kwargs.keys()))
+    _MODULE_CONFIG_CACHE[guild_id] = config
     return config
 
 

@@ -15,6 +15,16 @@ DEFAULT_QUESTIONS_FILE = Path(__file__).resolve().parent / "default_questions.js
 RUNTIME_FILE = Path("data/recruitment_runtime.json")
 RESPONSES_FILE = Path("data/recruitment_responses.json")
 DEFAULT_PANEL_COLOR = 0xF1C40F
+DEFAULT_PANEL_TEXT = (
+    "Você quer fazer parte da **Equipe**?\n\n"
+    "**O que buscamos:**\n"
+    "🎯 Maturidade e responsabilidade\n"
+    "🛡️ Conhecimento de regras e comandos de administração\n"
+    "🎥 Facilidade em registrar provas (prints/vídeos)\n"
+    "🤝 Boa comunicação e postura respeitosa\n\n"
+    "**Como se candidatar:**\n"
+    "Clique no botão abaixo e responda o formulário. Um canal exclusivo será criado para você!"
+)
 
 formularios_ativos: set[int] = set()
 
@@ -86,13 +96,27 @@ def _load_json_dict(path: Path) -> dict:
         return {}
 
 
+_RUNTIME_CACHE: dict | None = None
+_RUNTIME_CACHE_PATH: Path | None = None
+
+
+def _load_runtime_all() -> dict:
+    global _RUNTIME_CACHE, _RUNTIME_CACHE_PATH
+    if _RUNTIME_CACHE is not None and _RUNTIME_CACHE_PATH == RUNTIME_FILE:
+        return _RUNTIME_CACHE
+    _RUNTIME_CACHE = _load_json_dict(RUNTIME_FILE)
+    _RUNTIME_CACHE_PATH = RUNTIME_FILE
+    return _RUNTIME_CACHE
+
+
 def get_recruitment_runtime(guild_id: int) -> dict:
-    bucket = _load_json_dict(RUNTIME_FILE).get(str(guild_id), {})
+    bucket = _load_runtime_all().get(str(guild_id), {})
     return dict(bucket) if isinstance(bucket, dict) else {}
 
 
 def save_recruitment_runtime(guild_id: int, **kwargs: object) -> dict:
-    data = _load_json_dict(RUNTIME_FILE)
+    global _RUNTIME_CACHE, _RUNTIME_CACHE_PATH
+    data = dict(_load_runtime_all())
     bucket = dict(data.get(str(guild_id), {})) if isinstance(data.get(str(guild_id)), dict) else {}
     for k, v in kwargs.items():
         if v is None:
@@ -100,6 +124,8 @@ def save_recruitment_runtime(guild_id: int, **kwargs: object) -> dict:
         else:
             bucket[k] = v
     data[str(guild_id)] = bucket
+    _RUNTIME_CACHE = data
+    _RUNTIME_CACHE_PATH = RUNTIME_FILE
     RUNTIME_FILE.parent.mkdir(parents=True, exist_ok=True)
     RUNTIME_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     return bucket
@@ -164,15 +190,31 @@ def format_block(texto: str, limite: int = 1024) -> str:
     return f"```\n{limpo[: max(1, limite - 8)]}\n```"
 
 
+_ROBLOX_SESSION: aiohttp.ClientSession | None = None
+
+
+async def _get_roblox_session() -> aiohttp.ClientSession:
+    global _ROBLOX_SESSION
+    if _ROBLOX_SESSION is None or _ROBLOX_SESSION.closed:
+        _ROBLOX_SESSION = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6))
+    return _ROBLOX_SESSION
+
+
+async def close_roblox_session() -> None:
+    """Fecha a sessão HTTP do Roblox caso esteja aberta."""
+    global _ROBLOX_SESSION
+    if _ROBLOX_SESSION is not None and not _ROBLOX_SESSION.closed:
+        await _ROBLOX_SESSION.close()
+    _ROBLOX_SESSION = None
+
+
 async def check_roblox_user(username: str) -> dict | None:
     """Verifica usuário na API do Roblox de forma assíncrona."""
     url = "https://users.roblox.com/v1/usernames/users"
     payload = {"usernames": [username], "excludeBannedUsers": False}
     try:
-        async with (
-            aiohttp.ClientSession() as session,
-            session.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=6)) as resp,
-        ):
+        session = await _get_roblox_session()
+        async with session.post(url, json=payload) as resp:
             if resp.status == 200:
                 data = await resp.json()
                 users = data.get("data", [])

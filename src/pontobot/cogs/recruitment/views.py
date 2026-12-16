@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import logging
 import re
 
 import discord
@@ -12,6 +14,7 @@ from pontobot.utils.modules import get_guild_module_config, require_module_enabl
 from .dm_views import get_guild_now, send_approval_dm
 from .helpers import (
     DEFAULT_PANEL_COLOR,
+    DEFAULT_PANEL_TEXT,
     extract_candidate_id,
     formularios_ativos,
     get_candidate_status_lists,
@@ -20,16 +23,7 @@ from .helpers import (
     set_candidate_status,
 )
 
-DEFAULT_PANEL_TEXT = (
-    "Você quer fazer parte da **Equipe**?\n\n"
-    "**O que buscamos:**\n"
-    "🎯 Maturidade e responsabilidade\n"
-    "🛡️ Conhecimento de regras e comandos de administração\n"
-    "🎥 Facilidade em registrar provas (prints/vídeos)\n"
-    "🤝 Boa comunicação e postura respeitosa\n\n"
-    "**Como se candidatar:**\n"
-    "Clique no botão abaixo e responda o formulário. Um canal exclusivo será criado para você!"
-)
+logger = logging.getLogger(__name__)
 
 
 class DecisaoCandidaturaView(discord.ui.View):
@@ -168,12 +162,8 @@ class BotaoCandidatarEquipe(discord.ui.Button):
                 "🔒 O recrutamento para a Equipe está **encerrado** no momento.", ephemeral=True
             )
         config = await get_guild_module_config(interaction.guild.id)
-        team_role_ids = {
-            rid
-            for rid in (config.recruitment_approved_role_id, config.recruitment_team_role_id)
-            if rid
-        }
-        if team_role_ids and any(r.id in team_role_ids for r in interaction.user.roles):
+        approved_role_id = config.recruitment_approved_role_id
+        if approved_role_id and any(r.id == approved_role_id for r in interaction.user.roles):
             return await interaction.response.send_message("Você já foi recrutado", ephemeral=True)
 
         pending_ids, rejected_ids = get_candidate_status_lists(interaction.guild.id)
@@ -209,6 +199,7 @@ class BotaoCandidatarEquipe(discord.ui.Button):
             canal = await interaction.guild.create_text_channel(
                 name=nome_canal,
                 category=cat,
+                topic=f"Formulário de recrutamento | {interaction.user.id}",
                 overwrites=overwrites,
                 reason=f"Formulário de Equipe por {interaction.user}",
             )
@@ -219,7 +210,12 @@ class BotaoCandidatarEquipe(discord.ui.Button):
         await interaction.followup.send(f"✅ Formulário criado! Acesse {canal.mention}.", ephemeral=True)
         cog = interaction.client.get_cog("Recruitment")  # type: ignore[attr-defined]
         if cog and hasattr(cog, "start_interview"):
-            interaction.client.loop.create_task(cog.start_interview(canal, interaction.user))  # type: ignore[attr-defined]
+            task = asyncio.create_task(cog.start_interview(canal, interaction.user))
+            task.add_done_callback(
+                lambda t: logger.error("Erro na entrevista de recrutamento: %s", t.exception())
+                if not t.cancelled() and t.exception()
+                else None
+            )
 
 
 class PainelEquipeLayout(discord.ui.LayoutView):

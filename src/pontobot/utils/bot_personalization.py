@@ -13,8 +13,11 @@ DEFAULT_ACTIVITY_TYPE = "streaming"
 DEFAULT_SYSTEM_COLOR = 0x5865F2
 DEFAULT_STREAMING_URL = "https://www.twitch.tv/discord"
 DEFAULT_PHRASES = [
-    "Gerenciando equipe: {servidor}",
-    "Fazendo a segurança de {membros} pessoas no {servidor} 🛡️",
+    "⚙️ Gerenciamento servidor",
+    "👥 Gerenciamento equipe",
+    "📋 Reorganizando o recrutamento",
+    "🛡️ Fazendo segurança {x servidores}",
+    "📊 Monitorando {membros} membros",
 ]
 
 STATUS_MAP: dict[str, discord.Status] = {
@@ -39,17 +42,27 @@ STATUS_LABELS: dict[str, str] = {
 }
 
 
+_PERSONALIZATION_CACHE: dict | None = None
+
+
 def _load_raw() -> dict:
+    global _PERSONALIZATION_CACHE
+    if _PERSONALIZATION_CACHE is not None:
+        return dict(_PERSONALIZATION_CACHE)
     if not PERSONALIZATION_FILE.exists():
+        _PERSONALIZATION_CACHE = {}
         return {}
     try:
         data = json.loads(PERSONALIZATION_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        _PERSONALIZATION_CACHE = dict(data) if isinstance(data, dict) else {}
     except Exception:
-        return {}
+        _PERSONALIZATION_CACHE = {}
+    return dict(_PERSONALIZATION_CACHE)
 
 
 def _save_raw(data: dict) -> None:
+    global _PERSONALIZATION_CACHE
+    _PERSONALIZATION_CACHE = dict(data)
     PERSONALIZATION_FILE.parent.mkdir(parents=True, exist_ok=True)
     PERSONALIZATION_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 

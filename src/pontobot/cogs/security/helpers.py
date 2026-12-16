@@ -86,6 +86,22 @@ async def delete_spam_messages(channel: discord.abc.Messageable, messages: list[
             await msg.delete()
 
 
+async def strip_member_roles(member: discord.Member, guild: discord.Guild, reason: str) -> bool:
+    """Remove cargos removíveis de um membro, preservando @everyone, gerenciados e superiores ao bot."""
+    try:
+        keep = [
+            r
+            for r in member.roles
+            if r.is_default() or r.managed or (guild.me is not None and r >= guild.me.top_role)
+        ]
+        if len(keep) < len(member.roles):
+            await member.edit(roles=keep, reason=reason)
+            return True
+    except (discord.Forbidden, discord.HTTPException):
+        pass
+    return False
+
+
 async def apply_antispam_punishment(
     member: discord.Member,
     guild: discord.Guild,
@@ -107,20 +123,9 @@ async def apply_antispam_punishment(
     roles_stripped = False
 
     if is_admin or has_master:
-        try:
-            keep = [
-                r
-                for r in member.roles
-                if r.is_default() or r.managed or (guild.me is not None and r >= guild.me.top_role)
-            ]
-            if len(keep) < len(member.roles):
-                await member.edit(
-                    roles=keep,
-                    reason="Anti-Spam: Remoção de cargos para aplicação de timeout (2/2).",
-                )
-                roles_stripped = True
-        except (discord.Forbidden, discord.HTTPException):
-            pass
+        roles_stripped = await strip_member_roles(
+            member, guild, "Anti-Spam: Remoção de cargos para aplicação de timeout (2/2)."
+        )
 
     try:
         await member.timeout(

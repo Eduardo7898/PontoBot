@@ -23,6 +23,7 @@ from .helpers import (
     apply_antispam_punishment,
     delete_spam_messages,
     send_security_notice,
+    strip_member_roles,
 )
 
 if TYPE_CHECKING:
@@ -38,6 +39,19 @@ class Security(commands.Cog):
         self._spam_history: dict[tuple[int, int], deque[tuple[float, str, discord.Message]]] = defaultdict(deque)
         self._spam_strikes: dict[tuple[int, int], int] = {}
         self._spam_locks: dict[tuple[int, int], asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._last_spam_cleanup: float = 0.0
+
+    def _cleanup_spam_state(self, now_mono: float) -> None:
+        self._last_spam_cleanup = now_mono
+        stale = [
+            k for k, h in self._spam_history.items() if not h or (now_mono - h[-1][0]) > SPAM_REPEAT_WINDOW_SECONDS
+        ]
+        for key in stale:
+            if (lock := self._spam_locks.get(key)) and lock.locked():
+                continue
+            self._spam_history.pop(key, None)
+            self._spam_strikes.pop(key, None)
+            self._spam_locks.pop(key, None)
 
     def invalidate_guild_cache(self, guild_id: int) -> None:
         self._antispam_cache.pop(guild_id, None)
@@ -107,12 +121,9 @@ class Security(commands.Cog):
             and guild.me
             and guild.me.guild_permissions.manage_roles
         ):
-            try:
-                keep = [c for c in added_by.roles if c.is_default()]
-                await added_by.edit(roles=keep, reason="Anti-Raid: Adicionou bot sem autorização.")
-                roles_stripped = True
-            except (discord.Forbidden, discord.HTTPException):
-                pass
+            roles_stripped = await strip_member_roles(
+                added_by, guild, "Anti-Raid: Adicionou bot sem autorização."
+            )
 
         log_channel = await self._get_log_channel(guild)
         if log_channel:
@@ -129,12 +140,7 @@ class Security(commands.Cog):
                 f"• **Punição:** {punish_text}"
             )
             await send_security_notice(
-                log_channel,
-                "",
-                desc,
-                guild.name,
-                get_system_color(),
-                unix_ts=int(now.timestamp()),
+                log_channel, "", desc, guild.name, get_system_color(), unix_ts=int(now.timestamp())
             )
 
     @commands.Cog.listener()
@@ -146,8 +152,10 @@ class Security(commands.Cog):
             return
 
         key = (message.guild.id, message.author.id)
+        now_mono = time.monotonic()
+        if now_mono - self._last_spam_cleanup >= 600:
+            self._cleanup_spam_state(now_mono)
         async with self._spam_locks[key]:
-            now_mono = time.monotonic()
             history = self._spam_history[key]
             normalized = message.content.strip().lower()
             history.append((now_mono, normalized, message))

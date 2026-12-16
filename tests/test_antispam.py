@@ -123,7 +123,9 @@ async def test_burst_spam_triggers_warning_and_punishment():
         assert (1, 123) not in cog._spam_strikes
         msg.author.timeout.assert_awaited_once()
         sent_view_2 = msg.channel.send.call_args.kwargs["view"]
-        texts_2 = [item.content for item in sent_view_2.children[0].children if isinstance(item, discord.ui.TextDisplay)]
+        texts_2 = [
+            item.content for item in sent_view_2.children[0].children if isinstance(item, discord.ui.TextDisplay)
+        ]
         assert "Punição de Anti-Spam (2/2)" in texts_2[0]
 
 

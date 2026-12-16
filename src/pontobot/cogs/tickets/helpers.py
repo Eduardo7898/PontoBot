@@ -10,12 +10,30 @@ from pathlib import Path
 
 import discord
 
-from pontobot.database.models import TicketStaffStat
 from pontobot.utils.modules import get_guild_module_config
+
+from .stats import (
+    RANKING_COLOR,
+    allocate_ticket_number,
+    build_ranking_embed,
+    get_guild_tz,
+    next_ticket_number,
+    record_ticket_claim,
+    record_ticket_rating,
+)
+
+__all__ = [
+    "RANKING_COLOR",
+    "allocate_ticket_number",
+    "build_ranking_embed",
+    "get_guild_tz",
+    "next_ticket_number",
+    "record_ticket_claim",
+    "record_ticket_rating",
+]
 
 PANEL_COLOR = 0xF1C40F
 FEEDBACK_COLOR = 0xF1C40F
-RANKING_COLOR = 16766208
 RUNTIME_CONFIG_FILE = Path("data/ticket_panel_runtime.json")
 
 DEFAULT_PANEL_TITLE = "Central de Atendimento e Suporte"
@@ -35,14 +53,22 @@ TICKET_TYPES = [
 ]
 
 
+_RUNTIME_CACHE: dict | None = None
+
+
 def _load_runtime_all() -> dict:
+    global _RUNTIME_CACHE
+    if _RUNTIME_CACHE is not None:
+        return _RUNTIME_CACHE
     if not RUNTIME_CONFIG_FILE.exists():
-        return {}
+        _RUNTIME_CACHE = {}
+        return _RUNTIME_CACHE
     try:
         data = json.loads(RUNTIME_CONFIG_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        _RUNTIME_CACHE = data if isinstance(data, dict) else {}
     except Exception:
-        return {}
+        _RUNTIME_CACHE = {}
+    return _RUNTIME_CACHE
 
 
 def get_runtime_settings(guild_id: int) -> dict:
@@ -52,7 +78,8 @@ def get_runtime_settings(guild_id: int) -> dict:
 
 
 def save_runtime_settings(guild_id: int, **kwargs: object) -> dict:
-    data = _load_runtime_all()
+    global _RUNTIME_CACHE
+    data = dict(_load_runtime_all())
     bucket = dict(data.get(str(guild_id), {})) if isinstance(data.get(str(guild_id)), dict) else {}
     for k, v in kwargs.items():
         if v is None:
@@ -60,6 +87,7 @@ def save_runtime_settings(guild_id: int, **kwargs: object) -> dict:
         else:
             bucket[k] = v
     data[str(guild_id)] = bucket
+    _RUNTIME_CACHE = data
     RUNTIME_CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
     RUNTIME_CONFIG_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     return bucket
@@ -78,38 +106,6 @@ def parse_id(val: object) -> int | None:
     if isinstance(val, str) and val.isdigit():
         return int(val)
     return None
-
-
-async def record_ticket_claim(guild_id: int, staff_id: int) -> None:
-    stat, _ = await TicketStaffStat.get_or_create(guild_id=guild_id, staff_id=staff_id)
-    stat.atendimentos += 1
-    await stat.save(update_fields=["atendimentos"])
-
-
-async def record_ticket_rating(guild_id: int, staff_id: int | None, stars: int) -> None:
-    if not staff_id:
-        return
-    stat, _ = await TicketStaffStat.get_or_create(guild_id=guild_id, staff_id=staff_id)
-    stat.total_ratings += 1
-    stat.rating_sum += stars
-    await stat.save(update_fields=["total_ratings", "rating_sum"])
-
-
-async def build_ranking_embed(guild_id: int) -> discord.Embed:
-    stats = await TicketStaffStat.filter(guild_id=guild_id).order_by("-atendimentos", "-rating_sum").limit(10)
-    lines = []
-    for idx, s in enumerate(stats, start=1):
-        avg = (s.rating_sum / s.total_ratings) if s.total_ratings > 0 else 0.0
-        lines.append(
-            f"**{idx}.** <@{s.staff_id}> — `{s.atendimentos}` atendimento(s) • ⭐ `{avg:.1f}` ({s.total_ratings})"
-        )
-    embed = discord.Embed(
-        title="🏆 Ranking de Atendimento — Tickets",
-        description="\n".join(lines) if lines else "Nenhum atendimento registrado ainda.",
-        color=RANKING_COLOR,
-        timestamp=discord.utils.utcnow(),
-    )
-    return embed
 
 
 async def sync_ranking_channel(bot: discord.Client, guild_id: int, force_new: bool = False) -> discord.Message | None:
@@ -155,11 +151,6 @@ def is_staff(member: discord.Member, role_id: int | None, opener_id: int | None 
     )
 
 
-def next_ticket_number(category: discord.CategoryChannel) -> int:
-    nums = [int(m.group(1)) for ch in category.text_channels if (m := re.match(r"^ticket-(\d+)", ch.name))]
-    return (max(nums) + 1) if nums else 1
-
-
 def parse_topic(topic: str | None) -> tuple[int | None, int | None]:
     if not topic:
         return None, None
@@ -191,9 +182,19 @@ async def find_staff(
 
 
 def build_ticket_open_embed(
-    user: discord.Member, num: int, cat_label: str, cat_emoji: str, created_at: datetime
+    user: discord.Member,
+    num: int,
+    cat_label: str,
+    cat_emoji: str,
+    created_at: datetime,
+    custom_message: str | None = None, color: int = PANEL_COLOR,
 ) -> discord.Embed:
     ts = int(created_at.timestamp())
+    msg = (
+        custom_message.strip()
+        if isinstance(custom_message, str) and custom_message.strip()
+        else "Descreva seu problema detalhadamente. Um membro da equipe irá atendê-lo em breve."
+    )
     embed = discord.Embed(
         title=f"「 {cat_emoji} {cat_label} 」• Ticket #{num}",
         description=(
@@ -201,9 +202,9 @@ def build_ticket_open_embed(
             f"🆔 **ID:**\n```\n{user.id}\n```\n"
             f"📂 **Categoria:** {cat_emoji} {cat_label}\n"
             f"🕒 **Aberto em:** <t:{ts}:F> (<t:{ts}:R>)\n\n"
-            "Descreva seu problema detalhadamente. Um membro da equipe irá atendê-lo em breve."
+            f"{msg}"
         ),
-        color=PANEL_COLOR,
+        color=color,
     )
     if user.display_avatar:
         embed.set_thumbnail(url=user.display_avatar.url)

@@ -8,6 +8,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from .cogs.recruitment.helpers import close_roblox_session
 from .database import DatabaseManager
 from .i18n import PontoBotTranslator, t
 from .utils.bot_personalization import STATUS_MAP, build_discord_activity, get_presence_settings
@@ -125,6 +126,8 @@ class PontoBot(commands.Bot):
 
     async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
         """Handles errors raised during prefix command execution."""
+        if isinstance(error, commands.CommandNotFound):
+            return
         if isinstance(error, commands.CommandOnCooldown):
             lang = await self.get_guild_language(ctx.guild.id) if ctx.guild else "en"
             msg = t("attendance.cooldown_wait", lang=lang, seconds=error.retry_after)
@@ -168,22 +171,35 @@ class PontoBot(commands.Bot):
 
     @tasks.loop(seconds=30)
     async def rotate_presence(self) -> None:
-        guild = self.get_guild(TARGET_GUILD_ID)
-        guild_name = guild.name if guild else "Servidor"
-        member_count = (
-            guild.member_count
-            if guild and guild.member_count is not None
-            else (len(guild.members) if guild else 0)
-        )
+        target_guild = self.get_guild(TARGET_GUILD_ID)
+        guild_name = target_guild.name if target_guild else (self.guilds[0].name if self.guilds else "Servidor")
+        server_count = 0
+        member_count = 0
+        for guild in self.guilds:
+            if await self.db.get_guild(guild.id) is not None:
+                server_count += 1
+                member_count += guild.member_count if guild.member_count is not None else len(guild.members)
 
+        servers_label = f"{server_count} servidor" if server_count == 1 else f"{server_count} servidores"
         cfg = get_presence_settings()
         phrases = cfg["phrases"]
         raw_phrase = phrases[self._status_index % len(phrases)]
         self._status_index = (self._status_index + 1) % len(phrases)
-        phrase = raw_phrase.replace("{membros}", str(member_count)).replace("{servidor}", guild_name)
+        phrase = (
+            raw_phrase.replace("{x servidores}", servers_label)
+            .replace("{servidores}", str(server_count))
+            .replace("{total_servidores}", str(server_count))
+            .replace("{membros}", str(member_count))
+            .replace("{total_membros}", str(member_count))
+            .replace("{guild.member_count}", str(member_count))
+            .replace("{servidor}", guild_name)
+        )
         status = STATUS_MAP.get(cfg["status_type"], discord.Status.online)
         activity = None if status == discord.Status.invisible else build_discord_activity(cfg["activity_type"], phrase)
-        await self.change_presence(status=status, activity=activity)
+        try:
+            await self.change_presence(status=status, activity=activity)
+        except (discord.HTTPException, OSError) as e:
+            logger.warning("⚠️ Failed to update presence: %s", e)
 
     @rotate_presence.before_loop
     async def before_rotate_presence(self) -> None:
@@ -199,6 +215,7 @@ class PontoBot(commands.Bot):
         """Gracefully shuts down external resources and disconnects the bot."""
         if self.rotate_presence.is_running():
             self.rotate_presence.cancel()
+        await close_roblox_session()
         logger.info("🛑 Bot is shutting down. Cleaning up resources...")
         await self.db.disconnect()
         logger.info("🔌 Database connection closed cleanly.")

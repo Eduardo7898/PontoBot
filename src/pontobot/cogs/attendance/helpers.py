@@ -63,7 +63,7 @@ async def first_time_guild_onboarding(db, guild: discord.Guild, guild_data) -> N
         logger.exception("❌ Error during onboarding for guild %s: %s", guild.id, e)
 
 
-async def remove_absent_users(db, guild_id: int, server_members: set[int]) -> None:
+async def remove_absent_users(db, guild_id: int, server_members: set[int]) -> int:
     logger.info("🧹 Starting database cleanup for left server members...")
     db_members = await db.get_guild_members(guild_id)
     removed = [m for m in db_members if m.user.user_id not in server_members]
@@ -73,6 +73,7 @@ async def remove_absent_users(db, guild_id: int, server_members: set[int]) -> No
         logger.info("🗑️ Member %s (%s) removed from guild %s.", member.nick, member.user.user_id, guild_id)
 
     logger.info("✅ Cleanup finished. %d member(s) removed.", len(removed))
+    return len(removed)
 
 
 async def sync_offline_checkins(
@@ -87,16 +88,21 @@ async def sync_offline_checkins(
     report_details = []
 
     async for msg in channel.history(after=since_when, limit=300, oldest_first=True):
-        if msg.author.bot or msg.content.strip().lower() != "!ponto" or msg.author.id not in server_members:
+        if (
+            msg.author.bot
+            or msg.content.strip().lower() not in {"!ponto", "!checkin"}
+            or msg.author.id not in server_members
+        ):
             continue
 
+        local_dt = msg.created_at.astimezone(tz)
         member = await bot.db.ensure_member(
-            guild.id, msg.author.id, msg.author.name, msg.author.display_name, msg.created_at.date()
+            guild.id, msg.author.id, msg.author.name, msg.author.display_name, local_dt.date()
         )
-        if await bot.db.register_attendance(member, msg.created_at):
+        if await bot.db.register_attendance(member, local_dt):
             new_records += 1
-            date_str = msg.created_at.astimezone(tz).strftime("%d/%m/%Y")
-            time_str = msg.created_at.astimezone(tz).strftime("%H:%M:%S")
+            date_str = local_dt.strftime("%d/%m/%Y")
+            time_str = local_dt.strftime("%H:%M:%S")
             formatted_time = t("offline_sync.time_format", lang=lang, date=date_str, time=time_str)
             report_details.append(f"⏰ {msg.author.mention} (`{msg.author.display_name}`) — {formatted_time}")
 
