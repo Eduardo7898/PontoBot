@@ -8,7 +8,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pontobot.i18n import resolve_lang, t
 from pontobot.utils.bot_personalization import get_system_color
 
 from .views import ManagementView
@@ -33,7 +32,7 @@ class Management(commands.Cog):
         """Extracts the last N lines from the memory logging stream."""
         return self.log_stream.get_recent_lines(lines)
 
-    def get_main_embed(self, lang: str = "en") -> discord.Embed:
+    def get_main_embed(self) -> discord.Embed:
         """Generates a dynamic, professional unified main dashboard embed interface."""
         latency = round(self.bot.latency * 1000)
         total_guilds = len(self.bot.guilds)
@@ -41,51 +40,56 @@ class Management(commands.Cog):
         uptime = str(timedelta(seconds=int(time.time() - self.start_time)))
 
         embed = discord.Embed(
-            title=t("management.title", lang=lang),
-            description=t("management.description", lang=lang),
+            title="🛠️ Sistema Central de Controle | PontoBot",
+            description=(
+                "Painel seguro de operações de administração. Use as ferramentas abaixo para "
+                "monitorar métricas e gerenciar configurações globais."
+            ),
             color=get_system_color(),
         )
 
         status_msg = (
-            t("management.status_attention", lang=lang)
+            "🔴 **Atenção:** Erros detectados nos logs do sistema!"
             if self.bot.has_errors
-            else t("management.status_normal", lang=lang)
+            else "🟢 Todos os sistemas operacionais estão funcionando normalmente."
         )
-        embed.add_field(name=t("management.status_field", lang=lang), value=status_msg, inline=False)
+        embed.add_field(name="📌 Status do Sistema", value=status_msg, inline=False)
         embed.add_field(
-            name=t("management.performance_field", lang=lang),
-            value=t("management.performance_val", lang=lang, latency=latency, uptime=uptime),
+            name="📊 Desempenho",
+            value=f"⚡ **Latência:** `{latency}ms`\n⏱️ **Tempo de Atividade:** `{uptime}`",
             inline=True,
         )
         embed.add_field(
-            name=t("management.scope_field", lang=lang),
-            value=t("management.scope_val", lang=lang, servers=total_guilds, users=total_users),
+            name="🌐 Alcance",
+            value=f"🖥️ **Servidores:** `{total_guilds}`\n👥 **Usuários:** `{total_users}`",
             inline=True,
         )
 
         if self.bot.user:
             embed.set_thumbnail(url=self.bot.user.display_avatar.url)
-            embed.set_footer(text=t("management.footer", lang=lang), icon_url=self.bot.user.display_avatar.url)
+            embed.set_footer(
+                text="Acesso Restrito • Consola do Administrador",
+                icon_url=self.bot.user.display_avatar.url,
+            )
         return embed
 
-    @app_commands.command(name="management", description=app_commands.locale_str("commands.management.description"))
+    @app_commands.command(name="management", description="Menu de gerenciamento e administração do bot.")
     @app_commands.guild_only()
     async def management(self, interaction: discord.Interaction):
         guild_config = await self.db.get_guild(interaction.guild_id)
-        lang = resolve_lang(locale=interaction.locale, ephemeral=True)
 
         if not await self.bot.has_access(interaction.user, interaction.guild):
             role = interaction.guild.get_role(guild_config.master_role_id) if guild_config else None
             master_name = role.name if role else "Master"
             embed = discord.Embed(
-                title=t("common.permission_denied", lang=lang),
-                description=t("common.permission_denied_desc", lang=lang, role=master_name),
+                title="⛔ Permissão Negada",
+                description=f"Você precisa do cargo `{master_name}` para realizar esta ação.",
                 color=self.embed_colors.get("error", discord.Color.red()),
             )
             return await interaction.response.send_message(embed=embed, ephemeral=True)
 
         await interaction.response.send_message(
-            embed=self.get_main_embed(lang=lang),
-            view=ManagementView(self, owner_id=interaction.user.id, lang=lang),
+            embed=self.get_main_embed(),
+            view=ManagementView(self, owner_id=interaction.user.id),
             ephemeral=True,
         )

@@ -233,7 +233,7 @@ async def test_sync_offline_checkins_accepts_checkin_alias():
     bot.db.set_last_verification = AsyncMock()
 
     guild = MagicMock(spec=discord.Guild, id=1)
-    guild_data = SimpleNamespace(timezone="UTC", language="pt-br")
+    guild_data = SimpleNamespace(timezone="UTC")
 
     await sync_offline_checkins(bot, guild, channel, {42}, guild_data)
     bot.db.register_attendance.assert_awaited_once()

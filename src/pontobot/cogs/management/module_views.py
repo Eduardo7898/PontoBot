@@ -37,10 +37,9 @@ def _fmt_ch(cid: int | None) -> str:
 
 
 class _BaseModuleSubView(OwnedView):
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
+    def __init__(self, cog: Management, owner_id: int) -> None:
         super().__init__(owner_id=owner_id, timeout=VIEW_TIMEOUT)
         self.cog = cog
-        self.lang = lang
 
     def _add_back_btn(self, row: int) -> None:
         btn = discord.ui.Button(label="Voltar ao Menu", style=discord.ButtonStyle.secondary, emoji="⬅️", row=row)
@@ -51,8 +50,8 @@ class _BaseModuleSubView(OwnedView):
         from .views import ManagementView
 
         await inter.response.edit_message(
-            embed=self.cog.get_main_embed(lang=self.lang),
-            view=ManagementView(self.cog, owner_id=self.owner_id, lang=self.lang),
+            embed=self.cog.get_main_embed(),
+            view=ManagementView(self.cog, owner_id=self.owner_id),
         )
         self.stop()
 
@@ -60,8 +59,8 @@ class _BaseModuleSubView(OwnedView):
 class ModulesManagerView(_BaseModuleSubView):
     """Permite ativar/desativar os 5 módulos por servidor."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int) -> None:
+        super().__init__(cog, owner_id)
         select = discord.ui.Select(
             placeholder="Selecione um módulo para ativar/desativar...",
             min_values=1,
@@ -136,8 +135,8 @@ class ModulesManagerView(_BaseModuleSubView):
 class WelcomeConfigView(_BaseModuleSubView):
     """Configurações do módulo Boas-vindas e Saídas."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int) -> None:
+        super().__init__(cog, owner_id)
         w_ch = discord.ui.ChannelSelect(
             placeholder="Canal de Boas-vindas...", channel_types=[discord.ChannelType.text], row=0
         )

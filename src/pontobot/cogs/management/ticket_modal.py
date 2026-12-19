@@ -232,7 +232,6 @@ class TicketOptionsManagerView(OwnedView):
         new_view = TicketsConfigView(
             self.parent_view.cog,
             owner_id=self.owner_id,
-            lang=self.parent_view.lang,
             guild_id=inter.guild.id,
         )
         await inter.response.edit_message(embed=await new_view.build_embed(inter.guild), view=new_view)

@@ -5,8 +5,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pontobot.i18n import resolve_lang, t
-
 from .views import ReconfigureConfirmationView, SetupWizardView
 
 if TYPE_CHECKING:
@@ -18,25 +16,26 @@ class Setup(commands.Cog):
         self.bot = bot
 
     @app_commands.command(
-        name="setup_pontobot", description=app_commands.locale_str("commands.setup_pontobot.description")
+        name="setup_pontobot",
+        description="Configura o PontoBot no seu servidor.",
     )
     @app_commands.checks.has_permissions(administrator=True)
     async def setup(self, interaction: discord.Interaction):
         """Initializes the bot configuration."""
-        lang = resolve_lang(locale=interaction.locale, ephemeral=True)
         guild_data = await self.bot.db.get_guild(interaction.guild.id)
         if guild_data:
-            view = ReconfigureConfirmationView(self.bot, author_id=interaction.user.id, lang=lang)
+            view = ReconfigureConfirmationView(self.bot, author_id=interaction.user.id)
             await interaction.response.send_message(
-                t("setup.already_configured_desc", lang=lang),
+                "⚙️ **Este servidor já está configurado.**\n"
+                "Deseja reconfigurar o PontoBot? Isso sobrescreverá a sua configuração existente.",
                 view=view,
                 ephemeral=True,
             )
             return
 
-        view = SetupWizardView(self.bot, author_id=interaction.user.id, lang=lang)
+        view = SetupWizardView(self.bot, author_id=interaction.user.id)
         await interaction.response.send_message(
-            t("setup.step_init", lang=lang),
+            "Vamos configurar o PontoBot! Primeiro, selecione o **Cargo Master** (o cargo que gerenciará o sistema).",
             view=view,
             ephemeral=True,
         )

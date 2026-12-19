@@ -60,8 +60,8 @@ class PresenceColorModal(discord.ui.Modal, title="Cor do Painel e Logs de Presen
 class PresenceConfigView(_BaseModuleSubView):
     """Configurações do módulo Sistema de Presença."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int) -> None:
+        super().__init__(cog, owner_id)
         ch_sel = discord.ui.ChannelSelect(
             placeholder="Selecione o Canal do Painel de Ponto...",
             channel_types=[discord.ChannelType.text],

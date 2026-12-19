@@ -31,7 +31,6 @@ PontoBot strictly follows a modular, layered architecture:
 ```
 src/pontobot/
 ├── database/         # Tortoise ORM models, DatabaseManager DAL, Aerich migrations configuration
-├── i18n/             # Internationalization layer (TranslationManager, PontoBotTranslator, locales)
 ├── utils/            # Shared utilities (DequeLogHandler, setup_logging, embeds, views, constants)
 ├── cogs/             # Discord event handlers & commands (setup, attendance, management)
 └── bot.py            # PontoBot client setup (Intents, interaction checks, setup_hook, cog auto-loader)
@@ -39,7 +38,7 @@ src/pontobot/
 
 ### ⚠️ The Golden Dependency Rule
 ```
-database / utils / i18n  ←  cogs  ←  bot (PontoBot)  ←  main entrypoint (main.py)
+database / utils  ←  cogs  ←  bot (PontoBot)  ←  main entrypoint (main.py)
 ```
 
 ### Data & Execution Flow Pattern
@@ -74,11 +73,6 @@ src/pontobot/
 │   ├── manager.py                   # DatabaseManager DAL API
 │   ├── models.py                    # Tortoise ORM models (Guild, User, Member, Attendance, Metadata) & SafeDateTimeField
 │   └── migrations/                  # Aerich migration schema files
-├── i18n/                            # Internationalization layer
-│   ├── __init__.py                  # Exports TranslationManager, PontoBotTranslator
-│   ├── manager.py                   # TranslationManager: loads and resolves locale strings
-│   ├── translator.py                # PontoBotTranslator: discord.app_commands.Translator implementation
-│   └── locales/                     # Locale JSON files (en, pt-BR, …)
 └── utils/                           # Core utilities
     ├── __init__.py
     ├── constants.py                 # Shared constants (e.g. color codes, limits)
@@ -93,14 +87,12 @@ src/pontobot/
 
 1. **Client & Extension Subsystem (`bot.py`, `cogs/`)**:
    `PontoBot` subclasses `commands.Bot` with `message_content` and `members` intents. Configures global slash interaction check (`_is_configured`), dynamically auto-loads extension cogs from `cogs/`, handles prefix and slash command error callbacks, and executes slash command syncing on startup when enabled (`SYNC_COMMANDS`).
-   * `cogs/setup.py`: Interactive configuration wizard (`/setup_pontobot`) to bind manager role, track role, clock-in channel, timezone, and language per guild.
+   * `cogs/setup.py`: Interactive configuration wizard (`/setup_pontobot`) to bind manager role, track role, clock-in channel, and timezone per guild.
    * `cogs/attendance.py`: Text check-in command `!ponto` (alias `!checkin`), customizable historical timesheet reports (`/attendance`), and ranking leaderboards (`/ranking`).
    * `cogs/management.py`: Manager role telemetry dashboard and log stream inspection (`/management`).
 2. **Database & Data Access Layer (`database/`)**:
    `DatabaseManager` provides a unified Data Access Layer (DAL) wrapping Tortoise ORM and Aerich migrations. Manages guild setup (`Guild`), user profiles (`User`), server member links (`Member`), attendance check-ins (`Attendance`), and guild metadata (`Metadata`). Features `SafeDateTimeField` for robust SQLite ISO timestamp parsing.
-3. **Internationalization Subsystem (`i18n/`)**:
-   `TranslationManager` loads locale JSON files and resolves translation strings keyed by locale code. `PontoBotTranslator` implements `discord.app_commands.Translator` to integrate native Discord locale detection into slash command descriptions and choices. Supported locales: `en`, `pt-BR`.
-4. **Logging & Utility Subsystem (`utils/`)**:
+3. **Logging & Utility Subsystem (`utils/`)**:
    `DequeLogHandler` provides an in-memory ring-buffer logger (default max 500 lines) with error callbacks to prevent memory leaks and track runtime errors. `setup_logging` configures root logger formats and output streams. Additional utilities include `embeds.py` (Discord Embed factories), `views.py` (reusable `discord.ui.View` components), and `constants.py` (shared constants).
 
 ---

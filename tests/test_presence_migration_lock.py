@@ -99,7 +99,7 @@ async def test_migrate_history_lock_prevents_duplicates_and_warns(monkeypatch):
     monkeypatch.setattr(mgmt_presence, "send_migrated_daily_presence_logs", AsyncMock(return_value=0))
     monkeypatch.setattr(mgmt_presence.PresenceConfigView, "build_embed", AsyncMock(return_value=MagicMock()))
 
-    view = mgmt_presence.PresenceConfigView(MagicMock(), owner_id=1, lang="pt-br")
+    view = mgmt_presence.PresenceConfigView(MagicMock(), owner_id=1)
     await view.migrate_history.callback(inter)
 
     msg = inter.followup.send.call_args.args[0]

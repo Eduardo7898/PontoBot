@@ -12,7 +12,7 @@ from pontobot.database.manager import DatabaseManager
 @pytest.fixture
 async def db():
     instance = DatabaseManager(":memory:")
-    await instance.add_guild(1, 101, 102, 100, "UTC", "en")
+    await instance.add_guild(1, 101, 102, 100, "UTC")
     return instance
 
 
@@ -31,7 +31,7 @@ async def test_safe_datetime_field_round_trip_from_database():
     from pontobot.database.models import Attendance, Guild, Member, User
 
     await Guild.create(
-        guild_id=99, master_role_id=1, special_role_id=2, clock_channel_id=3, timezone="UTC", language="en"
+        guild_id=99, master_role_id=1, special_role_id=2, clock_channel_id=3, timezone="UTC"
     )
     user = await User.create(user_id=1, username="test")
     m = await Member.create(user=user, guild_id=99, nick="test", registered_at=date.today())
@@ -49,18 +49,18 @@ async def test_safe_datetime_field_round_trip_from_database():
 class TestGuildManagement:
     async def test_add_and_get_guild(self):
         inst = DatabaseManager(":memory:")
-        await inst.add_guild(123, 101, 102, 456, "America/Sao_Paulo", "pt-br")
+        await inst.add_guild(123, 101, 102, 456, "America/Sao_Paulo")
         guild = await inst.get_guild(123)
         assert guild is not None and guild.guild_id == 123
         assert guild.master_role_id == 101 and guild.timezone == "America/Sao_Paulo"
 
     async def test_reconfigure_existing_guild(self):
         inst = DatabaseManager(":memory:")
-        await inst.add_guild(123, 101, 102, 456, "America/Sao_Paulo", "pt-br")
-        await inst.add_guild(123, 999, 888, 777, "Europe/London", "en")
+        await inst.add_guild(123, 101, 102, 456, "America/Sao_Paulo")
+        await inst.add_guild(123, 999, 888, 777, "Europe/London")
         guild = await inst.get_guild(123)
         assert guild.master_role_id == 999 and guild.clock_channel_id == 777
-        assert guild.timezone == "Europe/London" and guild.language == "en"
+        assert guild.timezone == "Europe/London"
 
     async def test_get_nonexistent_guild_returns_none(self):
         assert await DatabaseManager(":memory:").get_guild(999) is None
@@ -142,7 +142,7 @@ class TestGetAttendanceForPeriod:
 
     async def test_isolated_to_guild(self, db):
         """Records from another guild must not leak into the result."""
-        await db.add_guild(2, 201, 202, 200, "UTC", "en")
+        await db.add_guild(2, 201, 202, 200, "UTC")
         m1 = await db.ensure_member(1, 10, "alice", "Alice", date.today())
         m2 = await db.ensure_member(2, 20, "bob", "Bob", date.today())
         await db.register_attendance(m1, datetime(2026, 7, 1, 9, 0, tzinfo=UTC))

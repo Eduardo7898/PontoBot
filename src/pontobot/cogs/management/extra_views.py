@@ -32,8 +32,8 @@ def _fmt_role(rid: int | None) -> str:
 class TicketsConfigView(_BaseModuleSubView):
     """Configurações do módulo Sistema de Tickets."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str, guild_id: int | None = None) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int, guild_id: int | None = None) -> None:
+        super().__init__(cog, owner_id)
         opts = build_ticket_select_options(guild_id)
         self.selected_type = opts[0].value if opts else "duvidas"
         t_sel = discord.ui.Select(placeholder="Selecione um botão/categoria para vincular...", options=opts, row=0)
@@ -106,8 +106,8 @@ class TicketsConfigView(_BaseModuleSubView):
 class RecruitmentConfigView(_BaseModuleSubView):
     """Configurações completas do módulo Recrutamento de Equipe."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int) -> None:
+        super().__init__(cog, owner_id)
         self.channel_target = "panel"
         ch_type = discord.ui.Select(
             placeholder="Escolha qual canal deseja configurar...",

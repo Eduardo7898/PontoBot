@@ -82,8 +82,8 @@ class BotPresenceModal(discord.ui.Modal, title="Editar Frases de Status / Transm
 class PersonalizationConfigView(_BaseModuleSubView):
     """Permite personalizar a Cor do Sistema, Status e Atividade (Transmitindo)."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
-        super().__init__(cog, owner_id, lang)
+    def __init__(self, cog: Management, owner_id: int) -> None:
+        super().__init__(cog, owner_id)
         act_sel = discord.ui.Select(
             placeholder="Selecione o tipo de atividade (Transmitindo, Jogando...)...",
             min_values=1,

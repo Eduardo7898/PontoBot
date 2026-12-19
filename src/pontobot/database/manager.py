@@ -90,7 +90,6 @@ class DatabaseManager:
         special_role_id: int,
         clock_channel_id: int,
         timezone: str,
-        language: str,
     ) -> None:
         """Ensures a guild exists in the database, creating or updating it with given settings."""
         guild, _ = await Guild.update_or_create(
@@ -100,7 +99,6 @@ class DatabaseManager:
                 "special_role_id": special_role_id,
                 "clock_channel_id": clock_channel_id,
                 "timezone": timezone,
-                "language": language,
             },
         )
         self._guild_cache[guild_id] = guild

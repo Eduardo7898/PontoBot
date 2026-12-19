@@ -8,7 +8,6 @@ from datetime import datetime
 
 import discord
 
-from pontobot.i18n import t
 from pontobot.utils.embeds import create_base_embed
 from pontobot.utils.modules import require_module_enabled
 
@@ -71,7 +70,7 @@ class PresencePanelView(discord.ui.LayoutView):
         guild_data = await db.get_guild(interaction.guild.id) if db else None
         if not guild_data:
             return await interaction.response.send_message(
-                t("common.unconfigured_guild_short", lang=interaction.locale),
+                "⚠️ Este servidor ainda não foi configurado.",
                 ephemeral=True,
             )
 
@@ -117,12 +116,11 @@ class PresencePanelView(discord.ui.LayoutView):
         guild_data = await db.get_guild(interaction.guild.id) if db else None
         if not guild_data:
             return await interaction.response.send_message(
-                t("common.unconfigured_guild_short", lang=interaction.locale),
+                "⚠️ Este servidor ainda não foi configurado.",
                 ephemeral=True,
             )
 
         async with _USER_LOCKS[(interaction.guild.id, interaction.user.id)]:
-            lang = guild_data.language
             member = await db.get_member(interaction.guild.id, interaction.user.id)
             if member is None:
                 return await interaction.response.send_message(
@@ -145,8 +143,8 @@ class PresencePanelView(discord.ui.LayoutView):
             if not await db.register_attendance(member, now):
                 dup_embed = create_base_embed(
                     embed_colors,
-                    t("attendance.duplicate_record_title", lang=lang),
-                    t("attendance.duplicate_record_desc", lang=lang, user=interaction.user.mention),
+                    "⚠️ Registro Duplicado",
+                    f"Olá {interaction.user.mention}, você já registrou seu ponto hoje!",
                     "warning",
                 )
                 return await interaction.response.send_message(embed=dup_embed, ephemeral=True)
@@ -154,17 +152,17 @@ class PresencePanelView(discord.ui.LayoutView):
             await db.set_last_verification(interaction.guild.id, now)
 
             success_embed = discord.Embed(
-                title=t("attendance.confirmed_title", lang=lang),
+                title="✅ Presença Confirmada!",
                 color=embed_colors["success"],
                 timestamp=now,
             )
             success_embed.set_thumbnail(url=interaction.user.display_avatar.url)
-            success_embed.set_footer(text=t("attendance.footer", lang=lang))
+            success_embed.set_footer(text="Controle Eletrônico de Ponto")
             for name, value in (
-                (t("attendance.field_member", lang=lang), interaction.user.mention),
-                (t("attendance.field_nickname", lang=lang), interaction.user.display_name),
-                (t("attendance.field_date", lang=lang), now.strftime("%d/%m/%Y")),
-                (t("attendance.field_time", lang=lang), now.strftime("%H:%M:%S")),
+                ("👤 Membro", interaction.user.mention),
+                ("🏷️ Apelido", interaction.user.display_name),
+                ("📅 Data", now.strftime("%d/%m/%Y")),
+                ("⏰ Hora", now.strftime("%H:%M:%S")),
             ):
                 success_embed.add_field(name=name, value=value, inline=True)
 

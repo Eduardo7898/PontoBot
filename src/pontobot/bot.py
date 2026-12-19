@@ -10,7 +10,6 @@ from discord.ext import commands, tasks
 
 from .cogs.recruitment.helpers import close_roblox_session
 from .database import DatabaseManager
-from .i18n import PontoBotTranslator, t
 from .utils.bot_personalization import STATUS_MAP, build_discord_activity, get_presence_settings
 from .utils.constants import EMBED_COLORS
 from .utils.logger import log_stream, setup_logging
@@ -56,17 +55,10 @@ class PontoBot(commands.Bot):
         """Flags that an error occurred in the log stream."""
         self.has_errors = True
 
-    async def get_guild_language(self, guild_id: int | None) -> str:
-        """Helper to fetch a guild's configured language, falling back to default 'en'."""
-        if not guild_id:
-            return "en"
-        guild_data = await self.db.get_guild(guild_id)
-        return guild_data.language if guild_data else "en"
-
     async def _is_configured(self, interaction: discord.Interaction) -> bool:
         """Global check that runs before every slash command."""
         if interaction.guild is None:
-            raise app_commands.CheckFailure(t("common.server_only", lang=interaction.locale))
+            raise app_commands.CheckFailure("Os comandos do PontoBot só podem ser usados dentro de um servidor.")
 
         if interaction.command and interaction.command.name == "setup_pontobot":
             return True
@@ -75,7 +67,7 @@ class PontoBot(commands.Bot):
         if guild_data:
             return True
 
-        raise app_commands.CheckFailure(t("common.unconfigured_guild", lang=interaction.locale))
+        raise app_commands.CheckFailure("Este servidor ainda não foi configurado! Use `/setup_pontobot` primeiro.")
 
     async def has_access(self, member: discord.Member, guild: discord.Guild) -> bool:
         """Checks if a member has administrative access to the guild based on roles or permissions."""
@@ -91,9 +83,6 @@ class PontoBot(commands.Bot):
     async def setup_hook(self) -> None:
         """Asynchronous initialization before the bot connects to the Gateway."""
         await self.db.connect()
-
-        # Set up translator for native slash command UI localization
-        await self.tree.set_translator(PontoBotTranslator())
 
         # Set up global slash command error handling
         self.tree.on_error = self.on_app_command_error
@@ -129,8 +118,7 @@ class PontoBot(commands.Bot):
         if isinstance(error, commands.CommandNotFound):
             return
         if isinstance(error, commands.CommandOnCooldown):
-            lang = await self.get_guild_language(ctx.guild.id) if ctx.guild else "en"
-            msg = t("attendance.cooldown_wait", lang=lang, seconds=error.retry_after)
+            msg = f"Aguarde {error.retry_after:.2f}s para usar o comando novamente."
             await ctx.reply(msg, delete_after=5)
         else:
             logger.error("Error in command '%s': %s", ctx.command, error)
@@ -140,7 +128,7 @@ class PontoBot(commands.Bot):
 
         # 1. Handle command cooldowns
         if isinstance(error, app_commands.CommandOnCooldown):
-            cooldown_msg = t("attendance.cooldown_wait", lang=interaction.locale, seconds=error.retry_after)
+            cooldown_msg = f"Aguarde {error.retry_after:.2f}s para usar o comando novamente."
             if not interaction.response.is_done():
                 await interaction.response.send_message(f"⏳ {cooldown_msg}", ephemeral=True)
             else:
@@ -163,7 +151,7 @@ class PontoBot(commands.Bot):
         # 2. Handle generic unexpected errors (Log them and notify user)
         logger.error("Error in slash command '%s': %s", interaction.command, error)
 
-        err_msg = t("common.unexpected_error", lang=interaction.locale)
+        err_msg = "❌ Ocorreu um erro inesperado."
         if not interaction.response.is_done():
             await interaction.response.send_message(err_msg, ephemeral=True)
         else:

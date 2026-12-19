@@ -1,8 +1,6 @@
 # utils/views.py
 import discord
 
-from pontobot.i18n import t
-
 VIEW_TIMEOUT = 300
 
 
@@ -16,7 +14,7 @@ class OwnedView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message(
-                t("common.only_owner_can_interact", lang=interaction.locale),
+                "⛔ Apenas o usuário que abriu este painel pode interagir.",
                 ephemeral=True,
             )
             return False

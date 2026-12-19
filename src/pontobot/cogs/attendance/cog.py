@@ -7,7 +7,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from pontobot.i18n import resolve_lang, t
 from pontobot.utils.embeds import create_base_embed, send_error_embed, truncate_text
 from pontobot.utils.modules import is_module_enabled, require_module_enabled
 
@@ -86,22 +85,21 @@ class Attendance(commands.Cog):
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
         """Provides dynamic suggestions for the period argument."""
-        lang = resolve_lang(locale=interaction.locale, ephemeral=True)
         options = [
-            app_commands.Choice(name=t("periods.all", lang=lang), value="all"),
-            app_commands.Choice(name=t("periods.today", lang=lang), value="today"),
-            app_commands.Choice(name=t("periods.7days", lang=lang), value="7days"),
-            app_commands.Choice(name=t("periods.30days", lang=lang), value="30days"),
+            app_commands.Choice(name="Histórico Completo", value="all"),
+            app_commands.Choice(name="Hoje", value="today"),
+            app_commands.Choice(name="Últimos 7 dias", value="7days"),
+            app_commands.Choice(name="Últimos 30 dias", value="30days"),
         ]
         return [op for op in options if current.lower() in op.name.lower() or current.lower() in op.value.lower()][:25]
 
     @app_commands.command(
         name="attendance",
-        description=app_commands.locale_str("commands.attendance.description"),
+        description="Visualiza registros de presença e relatórios filtrados por usuário, período ou visão geral.",
     )
     @app_commands.describe(
-        user=app_commands.locale_str("commands.attendance.param.user.description"),
-        period=app_commands.locale_str("commands.attendance.param.period.description"),
+        user="Selecione um usuário específico (Opcional).",
+        period="Escolha um período da lista ou digite uma data no formato DD/MM/AAAA.",
     )
     @app_commands.autocomplete(period=period_autocomplete)
     @app_commands.checks.cooldown(1, 5)
@@ -113,47 +111,43 @@ class Attendance(commands.Cog):
             return
         guild_data = await self.db.get_guild(interaction.guild.id)
         if not guild_data:
-            lang_err = resolve_lang(locale=interaction.locale, ephemeral=True)
             return await interaction.response.send_message(
-                t("common.unconfigured_guild_short", lang=lang_err), ephemeral=True
+                "⚠️ Este servidor ainda não foi configurado.", ephemeral=True
             )
 
         is_ephemeral = user is not None
-        lang = resolve_lang(locale=interaction.locale, guild_lang=guild_data.language, ephemeral=is_ephemeral)
 
         if not await self.bot.has_access(interaction.user, interaction.guild) and interaction.user != user:
             role = interaction.guild.get_role(guild_data.master_role_id) if guild_data else None
             role_name = role.name if role else "Master"
-            desc = t("common.permission_denied_desc", lang=lang, role=role_name)
-            return await send_error_embed(
-                self.embed_colors, interaction, t("common.permission_denied", lang=lang), desc
-            )
+            desc = f"Você precisa do cargo `{role_name}` para realizar esta ação."
+            return await send_error_embed(self.embed_colors, interaction, "⛔ Permissão Negada", desc)
 
         tz = safe_zoneinfo(guild_data.timezone)
 
         if period in ["all", "today", "7days", "30days"]:
-            label_period = get_period_label(period, lang=lang)
+            label_period = get_period_label(period)
             target_dates = filter_dates_by_period(period, tz)
         else:
             validated_date = parse_custom_date(period)
             if not validated_date:
-                desc = t("attendance.invalid_date_desc", lang=lang)
+                desc = "Por favor, use o formato padrão de data: **DD/MM/AAAA**.\n*Exemplo: 23/06/2026*"
                 return await send_error_embed(
-                    self.embed_colors, interaction, t("attendance.invalid_date_title", lang=lang), desc
+                    self.embed_colors, interaction, "❌ Formato de Data Inválido", desc
                 )
 
             if validated_date > datetime.now(tz).date():
                 return await send_error_embed(
                     self.embed_colors,
                     interaction,
-                    t("attendance.future_date_title", lang=lang),
-                    t("attendance.future_date_desc", lang=lang),
+                    "⏳ Data Futura",
+                    "Você não pode consultar estatísticas de presença para datas futuras.",
                     "warning",
                 )
 
             period = "custom"
             date_fmt = validated_date.strftime("%d/%m/%Y")
-            label_period = get_period_label("custom", lang=lang, date_str=date_fmt)
+            label_period = get_period_label("custom", date_str=date_fmt)
             target_dates = [validated_date]
 
         await interaction.response.defer(ephemeral=is_ephemeral)
@@ -163,30 +157,28 @@ class Attendance(commands.Cog):
         else:
             await process_individual_report(self, interaction, user, label_period, period, target_dates)
 
-    @app_commands.command(name="ranking", description=app_commands.locale_str("commands.ranking.description"))
+    @app_commands.command(name="ranking", description="Exibe a classificação geral de presença dos membros.")
     @app_commands.checks.cooldown(1, 5)
     async def ranking(self, interaction: discord.Interaction) -> None:
         if not await require_module_enabled(interaction, "presence"):
             return
         await interaction.response.defer(ephemeral=True)
-        lang = resolve_lang(locale=interaction.locale, ephemeral=True)
 
         leaderboard = await self.db.get_ranking(interaction.guild.id)
         embed = create_base_embed(
             self.embed_colors,
-            t("ranking.title", lang=lang),
-            t("ranking.description", lang=lang),
+            "🏆 Quadro de Honra — Ranking de Presença",
+            "Lista dos membros mais engajados no registro de ponto.",
             "success",
         )
 
         podium_emojis = {1: "🥇", 2: "🥈", 3: "🥉"}
-        checkins_lbl = t("ranking.checkins_suffix", lang=lang)
         ranking_lines = [
-            f"{podium_emojis.get(pos, '🔹')} `{pos:02d}#` **{nick}** — `{qty} {checkins_lbl}`"
+            f"{podium_emojis.get(pos, '🔹')} `{pos:02d}#` **{nick}** — `{qty} pontos registrados`"
             for pos, (nick, qty) in enumerate(leaderboard, start=1)
         ]
-        ranking_text = "\n".join(ranking_lines) if ranking_lines else t("ranking.no_data", lang=lang)
+        ranking_text = "\n".join(ranking_lines) if ranking_lines else "*Nenhum dado registrado ainda.*"
 
-        embed.add_field(name=t("ranking.field_placement", lang=lang), value=truncate_text(ranking_text), inline=False)
-        embed.set_footer(text=t("ranking.footer", lang=lang))
+        embed.add_field(name="Posição no Ranking", value=truncate_text(ranking_text), inline=False)
+        embed.set_footer(text="Atualizado em tempo real")
         await interaction.followup.send(embed=embed, ephemeral=True)

@@ -121,7 +121,7 @@ async def test_leave_visual_modal_and_remove_button_are_independent_from_welcome
         welcome_banner_url="https://example.com/welcome.png",
     )
 
-    view = WelcomeConfigView(cog=MagicMock(), owner_id=1, lang="pt-BR")
+    view = WelcomeConfigView(cog=MagicMock(), owner_id=1)
     modal = LeaveVisualModal(view, DEFAULT_LEAVE_COLOR, "")
     modal.color_input._value = "#FF00AA"
     modal.image_input._value = "https://example.com/custom-leave.png"

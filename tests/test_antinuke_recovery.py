@@ -98,7 +98,7 @@ async def test_security_config_view_and_modals():
     cog = MagicMock()
     cog.bot = MagicMock()
     cog.bot.get_cog = MagicMock(return_value=None)
-    view = SecurityConfigView(cog, owner_id=555, lang="pt-BR")
+    view = SecurityConfigView(cog, owner_id=555)
 
     inter = MagicMock(spec=discord.Interaction)
     inter.guild = guild

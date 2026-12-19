@@ -41,7 +41,7 @@ def _make_interaction(guild: discord.Guild, member: discord.Member, db: MagicMoc
 async def test_register_button_warns_if_already_registered(monkeypatch):
     monkeypatch.setattr(panel_mod, "require_module_enabled", AsyncMock(return_value=True))
     db = MagicMock()
-    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="America/Sao_Paulo", language="pt-br"))
+    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="America/Sao_Paulo"))
     db.get_member = AsyncMock(return_value=SimpleNamespace(registered_at=date(2026, 1, 10)))
     db.ensure_member = AsyncMock()
 
@@ -63,7 +63,7 @@ async def test_register_button_registers_new_member(monkeypatch):
     upsert_log = AsyncMock()
     monkeypatch.setattr(panel_mod, "upsert_daily_presence_log", upsert_log)
     db = MagicMock()
-    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="America/Sao_Paulo", language="pt-br"))
+    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="America/Sao_Paulo"))
     db.get_member = AsyncMock(return_value=None)
     db.ensure_member = AsyncMock()
 
@@ -86,7 +86,7 @@ async def test_clock_in_requires_registration_and_records_attendance(monkeypatch
     upsert_log = AsyncMock()
     monkeypatch.setattr(panel_mod, "upsert_daily_presence_log", upsert_log)
     db = MagicMock()
-    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="UTC", language="pt-br"))
+    db.get_guild = AsyncMock(return_value=SimpleNamespace(timezone="UTC"))
     db.get_member = AsyncMock(return_value=None)
 
     guild = MagicMock(spec=discord.Guild, id=1, name="Guild")
@@ -161,7 +161,7 @@ async def test_presence_config_view_send_panel(monkeypatch):
     inter = MagicMock(spec=discord.Interaction, guild=guild, response=MagicMock(send_message=AsyncMock()))
     monkeypatch.setattr(mgmt_presence.Guild, "get_or_none", AsyncMock(return_value=SimpleNamespace(clock_channel_id=100)))
 
-    view = mgmt_presence.PresenceConfigView(MagicMock(), owner_id=99, lang="pt-br")
+    view = mgmt_presence.PresenceConfigView(MagicMock(), owner_id=99)
     await view.send_panel.callback(inter)
 
     ch.send.assert_awaited_once()

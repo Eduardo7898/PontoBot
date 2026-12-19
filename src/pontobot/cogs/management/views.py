@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from pontobot.i18n import resolve_lang, t
 from pontobot.utils.bot_personalization import get_system_color
 from pontobot.utils.updater import build_progress_bar, run_bot_update, schedule_service_restart
 from pontobot.utils.views import OwnedView
@@ -25,13 +24,12 @@ VIEW_TIMEOUT = 300
 class ManagementView(OwnedView):
     """Main administrative dashboard view."""
 
-    def __init__(self, cog: "Management", owner_id: int, lang: str = "en"):
+    def __init__(self, cog: "Management", owner_id: int):
         super().__init__(owner_id=owner_id, timeout=VIEW_TIMEOUT)
         self.cog = cog
-        self.lang = lang
 
         self.dropdown = discord.ui.Select(
-            placeholder=t("management.category_placeholder", lang=lang),
+            placeholder="Selecione uma categoria administrativa...",
             min_values=1,
             max_values=1,
             row=0,
@@ -79,8 +77,8 @@ class ManagementView(OwnedView):
                     emoji="🎨",
                 ),
                 discord.SelectOption(
-                    label=t("management.cat_activity_logs", lang=lang),
-                    description=t("management.cat_activity_logs_desc", lang=lang),
+                    label="Logs de Atividade do Bot",
+                    description="Revise tarefas do sistema e operações em tempo real.",
                     value="Bot Activity Logs",
                     emoji="📜",
                 ),
@@ -89,67 +87,61 @@ class ManagementView(OwnedView):
         self.dropdown.callback = self._dropdown_callback
         self.add_item(self.dropdown)
 
-        self.home_button.label = t("management.btn_home_menu", lang=lang)
-        self.close_button.label = t("management.btn_close_console", lang=lang)
-
     def _disable_all_items(self):
         for item in self.children:
             if hasattr(item, "disabled"):
                 item.disabled = True
 
     async def _dropdown_callback(self, inter: discord.Interaction):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
         embed = discord.Embed().set_footer(
-            text=t("management.requested_by", lang=lang, user=inter.user.name), icon_url=inter.user.display_avatar.url
+            text=f"Solicitado por {inter.user.name}", icon_url=inter.user.display_avatar.url
         )
         target_view = self
 
         match self.dropdown.values[0]:
             case "Modules" if inter.guild:
                 embed = await ModulesManagerView.build_embed(inter.guild)
-                target_view = ModulesManagerView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = ModulesManagerView(self.cog, owner_id=self.owner_id)
 
             case "Security" if inter.guild:
                 embed = await SecurityConfigView.build_embed(inter.guild)
-                target_view = SecurityConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = SecurityConfigView(self.cog, owner_id=self.owner_id)
 
             case "Tickets" if inter.guild:
                 embed = await TicketsConfigView.build_embed(inter.guild)
-                target_view = TicketsConfigView(self.cog, owner_id=self.owner_id, lang=lang, guild_id=inter.guild.id)
+                target_view = TicketsConfigView(self.cog, owner_id=self.owner_id, guild_id=inter.guild.id)
 
             case "Presence" if inter.guild:
                 embed = await PresenceConfigView.build_embed(inter.guild)
-                target_view = PresenceConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = PresenceConfigView(self.cog, owner_id=self.owner_id)
 
             case "Welcome" if inter.guild:
                 embed = await WelcomeConfigView.build_embed(inter.guild)
-                target_view = WelcomeConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = WelcomeConfigView(self.cog, owner_id=self.owner_id)
 
             case "Recruitment" if inter.guild:
                 embed = await RecruitmentConfigView.build_embed(inter.guild)
-                target_view = RecruitmentConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = RecruitmentConfigView(self.cog, owner_id=self.owner_id)
 
             case "Personalization" if inter.guild:
                 embed = await PersonalizationConfigView.build_embed(inter.guild)
-                target_view = PersonalizationConfigView(self.cog, owner_id=self.owner_id, lang=lang)
+                target_view = PersonalizationConfigView(self.cog, owner_id=self.owner_id)
 
             case "Bot Activity Logs":
-                embed.title = t("management.logs_title", lang=lang)
+                embed.title = "📜 Logs de Atividade do Sistema (Tempo Real)"
                 embed.description = f"```yaml\n{self.cog._get_last_logs()}```"
                 embed.color = get_system_color()
 
         await inter.response.edit_message(embed=embed, view=target_view)
 
-    @discord.ui.button(label="Home Menu", style=discord.ButtonStyle.secondary, emoji="🏠", row=1)
+    @discord.ui.button(label="Menu Inicial", style=discord.ButtonStyle.secondary, emoji="🏠", row=1)
     async def home_button(self, inter: discord.Interaction, button: discord.ui.Button):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
-        await inter.response.edit_message(embed=self.cog.get_main_embed(lang=lang), view=self)
+        await inter.response.edit_message(embed=self.cog.get_main_embed(), view=self)
 
-    @discord.ui.button(label="Close Console", style=discord.ButtonStyle.gray, emoji="🔒", row=1)
+    @discord.ui.button(label="Fechar Console", style=discord.ButtonStyle.gray, emoji="🔒", row=1)
     async def close_button(self, inter: discord.Interaction, button: discord.ui.Button):
-        lang = resolve_lang(locale=inter.locale, ephemeral=True)
         self._disable_all_items()
-        await inter.response.edit_message(content=t("management.session_closed", lang=lang), embed=None, view=self)
+        await inter.response.edit_message(content="❌ *Sessão administrativa encerrada.*", embed=None, view=self)
         self.stop()
 
     @discord.ui.button(label="Atualizar Bot", style=discord.ButtonStyle.success, emoji="🔄", row=1)

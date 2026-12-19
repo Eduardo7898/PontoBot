@@ -31,7 +31,7 @@ async def test_is_configured_raises_on_dm():
     interaction = MagicMock()
     interaction.guild = None
 
-    with pytest.raises(app_commands.CheckFailure, match="only be used within a server"):
+    with pytest.raises(app_commands.CheckFailure, match="só podem ser usados dentro de um servidor"):
         await bot._is_configured(interaction)
 
 

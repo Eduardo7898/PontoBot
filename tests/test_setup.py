@@ -35,7 +35,7 @@ class TestTimezoneModal:
         assert wizard.timezone == "America/Sao_Paulo"  # Unchanged default
         interaction.response.send_message.assert_called_once()
         args, kwargs = interaction.response.send_message.call_args
-        assert "Invalid timezone" in args[0]
+        assert "fuso horário inválido" in args[0].lower()
         assert kwargs.get("ephemeral") is True
 
 
@@ -74,7 +74,7 @@ class TestReconfigureConfirmationView:
         interaction.response.edit_message.assert_called_once()
         _, kwargs = interaction.response.edit_message.call_args
         assert kwargs["view"] is None
-        assert "cancelled" in kwargs["content"].lower()
+        assert "cancelada" in kwargs["content"].lower()
 
 
 class TestSetupWizardViewTimezone:
@@ -126,4 +126,4 @@ class TestSetupCommand:
         interaction.response.send_message.assert_called_once()
         args, kwargs = interaction.response.send_message.call_args
         message_text = args[0] if args else kwargs.get("content", "")
-        assert "already configured" in message_text.lower()
+        assert "já está configurado" in message_text.lower()

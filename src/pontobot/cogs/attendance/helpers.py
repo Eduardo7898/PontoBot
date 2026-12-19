@@ -5,7 +5,6 @@ from zoneinfo import ZoneInfo
 
 import discord
 
-from pontobot.i18n import resolve_lang, t
 from pontobot.utils.embeds import create_base_embed, truncate_text
 
 from .views import DAYS_PER_PAGE, PaginationView
@@ -13,13 +12,19 @@ from .views import DAYS_PER_PAGE, PaginationView
 logger = logging.getLogger(__name__)
 
 PERIOD_DAYS: dict[str, int] = {"today": 1, "7days": 7, "30days": 30}
+PERIOD_LABELS: dict[str, str] = {
+    "all": "Histórico Completo",
+    "today": "Hoje",
+    "7days": "Últimos 7 dias",
+    "30days": "Últimos 30 dias",
+}
 
 
-def get_period_label(period: str, lang: str = "en", date_str: str | None = None) -> str:
-    """Returns localized string label for date filter period."""
+def get_period_label(period: str, date_str: str | None = None) -> str:
+    """Returns Portuguese string label for date filter period."""
     if period == "custom" and date_str:
-        return t("periods.custom", lang=lang, date=date_str)
-    return t(f"periods.{period}", lang=lang)
+        return f"Dia Específico ({date_str})"
+    return PERIOD_LABELS.get(period, period)
 
 
 def filter_dates_by_period(period: str, tz: ZoneInfo) -> list[date]:
@@ -81,7 +86,6 @@ async def sync_offline_checkins(
 ) -> None:
     logger.info("🔎 Scanning text history for missed '!ponto' commands...")
     tz = ZoneInfo(guild_data.timezone)
-    lang = guild_data.language
     since_when = await bot.db.get_last_verification(guild.id) or (datetime.now(tz) - timedelta(days=7))
 
     new_records = 0
@@ -103,17 +107,17 @@ async def sync_offline_checkins(
             new_records += 1
             date_str = local_dt.strftime("%d/%m/%Y")
             time_str = local_dt.strftime("%H:%M:%S")
-            formatted_time = t("offline_sync.time_format", lang=lang, date=date_str, time=time_str)
+            formatted_time = f"{date_str} às {time_str}"
             report_details.append(f"⏰ {msg.author.mention} (`{msg.author.display_name}`) — {formatted_time}")
 
     if new_records > 0:
         report_embed = discord.Embed(
-            title=t("offline_sync.title", lang=lang),
-            description=t("offline_sync.description", lang=lang),
+            title="📥 Relatório de Sincronização Offline",
+            description="Identifiquei membros que registraram ponto enquanto eu estava indisponível:",
             color=bot.embed_colors["info"],
             timestamp=datetime.now(tz),
         ).add_field(
-            name=t("offline_sync.field_recovered", lang=lang, count=new_records),
+            name=f"📋 Registros Recuperados ({new_records})",
             value=truncate_text("\n".join(report_details)),
             inline=False,
         )
@@ -130,9 +134,6 @@ async def process_general_report(
     cog, interaction: discord.Interaction, label: str, period: str, dates: list[date], guild_data
 ) -> None:
     """Internal processor for general global logs output."""
-    lang = resolve_lang(
-        locale=interaction.locale, guild_lang=guild_data.language if guild_data else None, ephemeral=False
-    )
     all_members = await cog.db.get_guild_members(interaction.guild.id)
 
     if period == "all":
@@ -145,8 +146,9 @@ async def process_general_report(
     if not all_members or not days_to_check:
         embed = create_base_embed(
             cog.embed_colors,
-            t("attendance.general_report_title", lang=lang),
-            t("attendance.general_report_empty", lang=lang, filter=label),
+            "📋 Relatório Geral de Presença",
+            f"🗓️ **Filtro:** {label}\n*Exibindo status de presença organizado por dia.*\n\n"
+            "*Nenhum registro ou usuário elegível encontrado para este período.*",
             "info",
         )
         return await interaction.followup.send(embed=embed, ephemeral=False)
@@ -164,8 +166,8 @@ async def process_general_report(
     for page_idx, chunk in enumerate(day_chunks, start=1):
         embed = create_base_embed(
             cog.embed_colors,
-            t("attendance.general_report_title", lang=lang),
-            t("attendance.general_report_filter", lang=lang, filter=label),
+            "📋 Relatório Geral de Presença",
+            f"🗓️ **Filtro:** {label}\n*Exibindo status de presença organizado por dia.*",
             "info",
         )
         for day in chunk:
@@ -188,23 +190,20 @@ async def process_general_report(
                     and special_role_id
                     and any(role.id == special_role_id for role in discord_member.roles)
                 ):
-                    present.append(f"✅ **{nick}** (`{t('attendance.exempt_special', lang=lang)}`)")
+                    present.append(f"✅ **{nick}** (`Isento/Especial`)")
                 elif uid in day_attendance:
                     present.append(f"✅ **{nick}** (`{day_attendance[uid].strftime('%H:%M')}`)")
                 elif day >= registration_date:
                     absent.append(f"❌ {nick}")
 
-            present_text = "\n".join(present) if present else t("attendance.no_checkins", lang=lang)
-            absent_text = "\n".join(absent) if absent else t("attendance.no_absences", lang=lang)
-            field_value = (
-                f"{t('attendance.present_header', lang=lang)}\n{present_text}\n\n"
-                f"{t('attendance.absent_header', lang=lang)}\n{absent_text}\n"
-            )
+            present_text = "\n".join(present) if present else "*Ninguém registrou ponto*"
+            absent_text = "\n".join(absent) if absent else "*Nenhuma ausência*"
+            field_value = f"**Presentes:**\n{present_text}\n\n**Ausentes:**\n{absent_text}\n"
 
-            date_field_title = t("attendance.field_date_title", lang=lang, date=day.strftime("%d/%m/%Y"))
+            date_field_title = f"📅 Data: {day.strftime('%d/%m/%Y')}"
             embed.add_field(name=date_field_title, value=truncate_text(field_value), inline=False)
 
-        embed.set_footer(text=t("attendance.page_footer", lang=lang, current=page_idx, total=total_pages))
+        embed.set_footer(text=f"Página {page_idx}/{total_pages}")
         pages.append(embed)
 
     if total_pages > 1:
@@ -218,31 +217,18 @@ async def process_individual_report(
     cog, interaction: discord.Interaction, user: discord.Member, label: str, period: str, dates: list[date]
 ) -> None:
     """Internal processor for single target user performance profiles."""
-    lang = resolve_lang(locale=interaction.locale, ephemeral=True)
     total_days, checkins = await cog.db.get_user_statistics(interaction.guild.id, user.id, period, dates)
     absences = max(0, total_days - checkins)
     rate = (checkins / total_days * 100) if total_days else 0.0
 
     embed = create_base_embed(
         cog.embed_colors,
-        t("attendance.user_report_title", lang=lang),
-        t("attendance.user_report_header", lang=lang, user=user.mention, filter=label),
+        "📊 Estatísticas Detalhadas de Presença",
+        f"👤 **Usuário:** {user.mention}\n🗓️ **Período:** {label}",
         "info",
     )
     embed.set_thumbnail(url=user.display_avatar.url)
-    embed.add_field(
-        name=t("attendance.days_present", lang=lang),
-        value=f"`{checkins} {t('attendance.days_suffix', lang=lang)}`",
-        inline=True,
-    )
-    embed.add_field(
-        name=t("attendance.days_absent", lang=lang),
-        value=f"`{absences} {t('attendance.days_suffix', lang=lang)}`",
-        inline=True,
-    )
-    embed.add_field(
-        name=t("attendance.attendance_rate", lang=lang),
-        value=f"`{rate:.1f}% {t('attendance.presence_suffix', lang=lang)}`",
-        inline=False,
-    )
+    embed.add_field(name="✅ Dias Presentes", value=f"`{checkins} dias`", inline=True)
+    embed.add_field(name="❌ Dias Ausentes", value=f"`{absences} dias`", inline=True)
+    embed.add_field(name="📈 Taxa de Presença", value=f"`{rate:.1f}% presença`", inline=False)
     await interaction.followup.send(embed=embed, ephemeral=True)

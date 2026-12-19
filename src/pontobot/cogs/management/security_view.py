@@ -35,10 +35,9 @@ def _fmt_ch(cid: int | None) -> str:
 class SecurityConfigView(OwnedView):
     """Configurações do módulo Sistema de Segurança."""
 
-    def __init__(self, cog: Management, owner_id: int, lang: str) -> None:
+    def __init__(self, cog: Management, owner_id: int) -> None:
         super().__init__(owner_id=owner_id, timeout=VIEW_TIMEOUT)
         self.cog = cog
-        self.lang = lang
         ch = discord.ui.ChannelSelect(
             placeholder="Canal de alertas de Segurança...",
             channel_types=[discord.ChannelType.text],
@@ -55,8 +54,8 @@ class SecurityConfigView(OwnedView):
         from .views import ManagementView
 
         await inter.response.edit_message(
-            embed=self.cog.get_main_embed(lang=self.lang),
-            view=ManagementView(self.cog, owner_id=self.owner_id, lang=self.lang),
+            embed=self.cog.get_main_embed(),
+            view=ManagementView(self.cog, owner_id=self.owner_id),
         )
         self.stop()
 
