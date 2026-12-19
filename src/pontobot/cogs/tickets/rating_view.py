@@ -30,7 +30,9 @@ class TicketRatingView(discord.ui.LayoutView):
         self.ticket_id = ticket_id
         now = sent_at or datetime.now(ZoneInfo("America/Sao_Paulo"))
         self.footer_text = f"Sistema de avaliação • {guild_name} • {now.strftime('%d/%m/%Y %H:%M')}"
-        self._render(f"## ⭐ Avaliação de Atendimento\nAvalie seu ticket #{ticket_number} em **{guild_name}**:", disabled=False)
+        self._render(
+            f"## ⭐ Avaliação de Atendimento\nAvalie seu ticket #{ticket_number} em **{guild_name}**:", disabled=False
+        )
 
     def _render(self, text: str, *, disabled: bool) -> None:
         self.clear_items()
@@ -58,13 +60,17 @@ class TicketRatingView(discord.ui.LayoutView):
             rec = (
                 await Ticket.get_or_none(id=self.ticket_id)
                 if self.ticket_id
-                else await Ticket.filter(guild_id=self.guild_id, ticket_number=self.ticket_number).order_by("-id").first()
+                else await Ticket.filter(guild_id=self.guild_id, ticket_number=self.ticket_number)
+                .order_by("-id")
+                .first()
             )
             if rec:
                 rec.rating = stars
                 await rec.save(update_fields=["rating"])
             await sync_ranking_channel(self.bot, self.guild_id)
-            self._render(f"## ⭐ Avaliação de Atendimento\n✅ Obrigado! Avaliação registrada: **{stars} ⭐**.", disabled=True)
+            self._render(
+                f"## ⭐ Avaliação de Atendimento\n✅ Obrigado! Avaliação registrada: **{stars} ⭐**.", disabled=True
+            )
             await interaction.response.edit_message(view=self)
             self.stop()
 

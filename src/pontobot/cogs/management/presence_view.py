@@ -174,7 +174,9 @@ class PresenceConfigView(_BaseModuleSubView):
             return await inter.response.send_message(
                 f"❌ Sem permissão para enviar o painel em {ch.mention}.", ephemeral=True
             )
-        await inter.response.send_message(f"✅ Painel de Registro e Bate-Ponto enviado em {ch.mention}!", ephemeral=True)
+        await inter.response.send_message(
+            f"✅ Painel de Registro e Bate-Ponto enviado em {ch.mention}!", ephemeral=True
+        )
 
     @discord.ui.button(label="Migrar Histórico", style=discord.ButtonStyle.secondary, emoji="🔄", row=3)
     async def migrate_history(self, inter: discord.Interaction, button: discord.ui.Button) -> None:

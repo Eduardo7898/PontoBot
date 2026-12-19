@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -9,6 +10,8 @@ from zoneinfo import ZoneInfo
 import discord
 
 from .helpers import DEFAULT_PANEL_DESC, PANEL_COLOR, get_runtime_settings, save_runtime_settings
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TICKET_OPTIONS: list[dict[str, str]] = [
     {
@@ -85,7 +88,8 @@ def build_ticket_select_options(guild_id: int | None = None) -> list[discord.Sel
                 emoji=emoji,
                 description=desc[:100] if desc else None,
             )
-        except Exception:
+        except Exception as e:
+            logger.warning("Emoji inválido na opção de ticket '%s': %s", item["value"], e)
             opt = discord.SelectOption(
                 label=item["label"][:100],
                 value=item["value"][:100],

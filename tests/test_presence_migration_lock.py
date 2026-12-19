@@ -53,9 +53,7 @@ async def test_upsert_daily_presence_log_updates_existing_message():
     await migration_mod.upsert_daily_presence_log(bot, guild, guild_data, target_day)
     log_ch.send.assert_awaited_once()
     first_view = log_ch.send.call_args.kwargs["view"]
-    first_text = next(
-        i.content for i in first_view.children[0].children if isinstance(i, discord.ui.TextDisplay)
-    )
+    first_text = next(i.content for i in first_view.children[0].children if isinstance(i, discord.ui.TextDisplay))
     assert "Presentes:** `1/2`" in first_text
     assert "✅ <@101>" in first_text
     assert "❌ <@102>" in first_text
@@ -71,9 +69,7 @@ async def test_upsert_daily_presence_log_updates_existing_message():
     log_ch.send.assert_awaited_once()
     sent_msg.edit.assert_awaited_once()
     updated_view = sent_msg.edit.call_args.kwargs["view"]
-    updated_text = next(
-        i.content for i in updated_view.children[0].children if isinstance(i, discord.ui.TextDisplay)
-    )
+    updated_text = next(i.content for i in updated_view.children[0].children if isinstance(i, discord.ui.TextDisplay))
     assert "Presentes:** `2/2`" in updated_text
     assert "✅ <@102>" in updated_text
     assert "❌ <@102>" not in updated_text
@@ -93,9 +89,7 @@ async def test_migrate_history_lock_prevents_duplicates_and_warns(monkeypatch):
     monkeypatch.setattr(
         mgmt_presence.Guild, "get_or_none", AsyncMock(return_value=SimpleNamespace(clock_channel_id=100))
     )
-    monkeypatch.setattr(
-        mgmt_presence, "migrate_guild_attendance_history", AsyncMock(return_value=(5, 10, 0))
-    )
+    monkeypatch.setattr(mgmt_presence, "migrate_guild_attendance_history", AsyncMock(return_value=(5, 10, 0)))
     monkeypatch.setattr(mgmt_presence, "send_migrated_daily_presence_logs", AsyncMock(return_value=0))
     monkeypatch.setattr(mgmt_presence.PresenceConfigView, "build_embed", AsyncMock(return_value=MagicMock()))
 
@@ -145,7 +139,9 @@ async def test_migrate_history_converts_utc_message_to_guild_timezone(monkeypatc
         yield msg
 
     channel = MagicMock(spec=discord.TextChannel, history=fake_history)
-    guild = MagicMock(spec=discord.Guild, id=77, members=[SimpleNamespace(id=70)], get_channel=MagicMock(return_value=channel))
+    guild = MagicMock(
+        spec=discord.Guild, id=77, members=[SimpleNamespace(id=70)], get_channel=MagicMock(return_value=channel)
+    )
 
     bot = MagicMock()
     bot.db = MagicMock()
@@ -153,8 +149,12 @@ async def test_migrate_history_converts_utc_message_to_guild_timezone(monkeypatc
     bot.db.register_attendance = AsyncMock(return_value=True)
     bot.db.set_last_verification = AsyncMock()
 
-    monkeypatch.setattr(migration_mod.Attendance, "filter", MagicMock(return_value=MagicMock(count=AsyncMock(return_value=0))))
-    monkeypatch.setattr(migration_mod.Member, "filter", MagicMock(return_value=MagicMock(count=AsyncMock(return_value=1))))
+    monkeypatch.setattr(
+        migration_mod.Attendance, "filter", MagicMock(return_value=MagicMock(count=AsyncMock(return_value=0)))
+    )
+    monkeypatch.setattr(
+        migration_mod.Member, "filter", MagicMock(return_value=MagicMock(count=AsyncMock(return_value=1)))
+    )
 
     guild_data = SimpleNamespace(clock_channel_id=100, timezone="America/Sao_Paulo")
     await migration_mod.migrate_guild_attendance_history(bot, guild, guild_data)

@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 from pathlib import Path
 
 import discord
+
+logger = logging.getLogger(__name__)
 
 PERSONALIZATION_FILE = Path("data/bot_personalization.json")
 DEFAULT_STATUS = "online"
@@ -55,7 +59,8 @@ def _load_raw() -> dict:
     try:
         data = json.loads(PERSONALIZATION_FILE.read_text(encoding="utf-8"))
         _PERSONALIZATION_CACHE = dict(data) if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao ler %s: %s", PERSONALIZATION_FILE, e)
         _PERSONALIZATION_CACHE = {}
     return dict(_PERSONALIZATION_CACHE)
 
@@ -64,7 +69,9 @@ def _save_raw(data: dict) -> None:
     global _PERSONALIZATION_CACHE
     _PERSONALIZATION_CACHE = dict(data)
     PERSONALIZATION_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PERSONALIZATION_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_file = PERSONALIZATION_FILE.with_suffix(".tmp")
+    tmp_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_file, PERSONALIZATION_FILE)
 
 
 def get_system_color() -> int:

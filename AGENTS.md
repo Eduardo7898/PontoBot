@@ -31,9 +31,10 @@ PontoBot strictly follows a modular, layered architecture:
 ```
 src/pontobot/
 ├── database/         # Tortoise ORM models, DatabaseManager DAL, Aerich migrations configuration
-├── utils/            # Shared utilities (DequeLogHandler, setup_logging, embeds, views, constants)
-├── cogs/             # Discord event handlers & commands (setup, attendance, management)
-└── bot.py            # PontoBot client setup (Intents, interaction checks, setup_hook, cog auto-loader)
+├── utils/            # Shared utilities (logger, embeds, views, constants, modules, personalization, updater)
+├── cogs/             # Discord event handlers & commands (attendance, setup, management, security, welcome, recruitment, tickets, sync)
+├── cli.py            # CLI entrypoint (`pontobot`)
+└── bot.py            # PontoBot client setup (Intents, interaction checks, setup_hook, cog auto-loader, presence rotation)
 ```
 
 ### ⚠️ The Golden Dependency Rule
@@ -51,33 +52,52 @@ database / utils  ←  cogs  ←  bot (PontoBot)  ←  main entrypoint (main.py)
 ```
 src/pontobot/
 ├── __init__.py                      # Package initialization (exports PontoBot)
-├── bot.py                           # PontoBot client setup (commands.Bot subclass, intents, cogs loading, error handling)
+├── bot.py                           # PontoBot client setup (commands.Bot subclass, intents, cogs loading, error handling, presence loop)
+├── cli.py                           # CLI entrypoint (`pontobot`) and token setup helper
 ├── cogs/                            # Discord Cogs / Command extensions (Feature Subpackages)
 │   ├── __init__.py
-│   ├── attendance/                  # Attendance check-in (!ponto), period reports (/attendance), and rankings (/ranking)
+│   ├── sync.py                      # Manual slash command sync cog
+│   ├── attendance/                  # Attendance check-in (!ponto), period reports (/attendance), rankings (/ranking), migration & runtime logs
 │   │   ├── __init__.py              # Subpackage Cog registration
 │   │   ├── cog.py                   # Attendance Cog command definitions
 │   │   ├── helpers.py               # Date filtering, offline recovery, and report rendering helpers
+│   │   ├── migration.py             # Historical attendance migration from Discord channel history
+│   │   ├── panel_view.py            # Interactive daily presence panel UI
+│   │   ├── runtime.py               # Atomic JSON runtime config and PresenceLogView V2
 │   │   └── views.py                 # PaginationView & embed creation UI components
-│   ├── setup/                       # Interactive server configuration wizard (/setup_pontobot)
+│   ├── management/                  # Manager role telemetry, status dashboard, module toggles, and panels (/management)
 │   │   ├── __init__.py              # Subpackage Cog registration
-│   │   ├── cog.py                   # Setup Cog command definition
-│   │   └── views.py                 # SetupWizardView, TimezoneModal, ReconfigureConfirmationView
-│   └── management/                  # Manager role telemetry, status dashboard, and raw log view (/management)
-│       ├── __init__.py              # Subpackage Cog registration
-│       ├── cog.py                   # Management Cog command definition
-│       └── views.py                 # Dashboard UI & configuration panels
+│   │   ├── cog.py                   # Management Cog command definition
+│   │   ├── views.py                 # Main dashboard UI & updater integration
+│   │   ├── extra_views.py           # Ticket & recruitment panel configuration views
+│   │   ├── module_views.py          # Per-guild module enable/disable toggles
+│   │   ├── personalization_view.py  # Bot color, status, and rotating activity phrases UI
+│   │   ├── presence_view.py         # Attendance logs & history migration panel
+│   │   ├── security_view.py         # Security & Anti-Nuke dashboard view
+│   │   ├── security_modals.py       # Security configuration modals
+│   │   ├── ticket_modal.py          # Ticket panel customization modals
+│   │   ├── ticket_category_modal.py # Ticket category/option editing modal
+│   │   ├── recruitment_modal.py     # Recruitment panel/questions modals
+│   │   └── welcome_modal.py         # Welcome & leave customization modals
+│   ├── recruitment/                 # Team recruitment forms, DM flow, Roblox check, and runtime JSON
+│   ├── security/                    # Anti-raid, anti-spam, Anti-Nuke protection, and snapshot auto-recovery
+│   ├── setup/                       # Interactive server configuration wizard (/setup_pontobot)
+│   ├── tickets/                     # Ticket opening, categories/options, claiming, ratings, stats & ranking sync
+│   └── welcome/                     # Welcome and leave visual messages
 ├── database/                        # Database DAL & ORM layer
 │   ├── __init__.py                  # Exports DatabaseManager, get_tortoise_config, TORTOISE_ORM
 │   ├── config.py                    # get_tortoise_config & Aerich TORTOISE_ORM config
-│   ├── manager.py                   # DatabaseManager DAL API
-│   ├── models.py                    # Tortoise ORM models (Guild, User, Member, Attendance, Metadata) & SafeDateTimeField
+│   ├── manager.py                   # DatabaseManager DAL API (with in-memory guild cache & SQLite WAL)
+│   ├── models.py                    # Tortoise ORM models (Guild, User, Member, Attendance, Metadata, GuildModuleConfig, Ticket, TicketStaffStat) & SafeDateTimeField
 │   └── migrations/                  # Aerich migration schema files
 └── utils/                           # Core utilities
     ├── __init__.py
+    ├── bot_personalization.py       # Persistent system color, status, and activity settings (atomic JSON)
     ├── constants.py                 # Shared constants (e.g. color codes, limits)
     ├── embeds.py                    # Reusable Discord Embed factory helpers
     ├── logger.py                    # DequeLogHandler memory log handler & setup_logging
+    ├── modules.py                   # Guild module config helpers & feature flags
+    ├── updater.py                   # Git/uv/pip self-updater & systemd restart helper
     └── views.py                     # Reusable discord.ui.View base components
 ```
 
@@ -85,15 +105,20 @@ src/pontobot/
 
 ## ⚙️ 4. Subsystems Overview
 
-1. **Client & Extension Subsystem (`bot.py`, `cogs/`)**:
-   `PontoBot` subclasses `commands.Bot` with `message_content` and `members` intents. Configures global slash interaction check (`_is_configured`), dynamically auto-loads extension cogs from `cogs/`, handles prefix and slash command error callbacks, and executes slash command syncing on startup when enabled (`SYNC_COMMANDS`).
-   * `cogs/setup.py`: Interactive configuration wizard (`/setup_pontobot`) to bind manager role, track role, clock-in channel, and timezone per guild.
-   * `cogs/attendance.py`: Text check-in command `!ponto` (alias `!checkin`), customizable historical timesheet reports (`/attendance`), and ranking leaderboards (`/ranking`).
-   * `cogs/management.py`: Manager role telemetry dashboard and log stream inspection (`/management`).
+1. **Client & Extension Subsystem (`bot.py`, `cli.py`, `cogs/`)**:
+   `PontoBot` subclasses `commands.Bot` with `message_content` and `members` intents. Configures global slash interaction check (`_is_configured`), dynamically auto-loads extension cogs from `cogs/`, handles prefix and slash command error callbacks, rotates presence status, and executes slash command syncing on startup when enabled (`SYNC_COMMANDS`).
+   * `cogs/setup/`: Interactive configuration wizard (`/setup_pontobot`) to bind manager role, track role, clock-in channel, and timezone per guild.
+   * `cogs/attendance/`: Text check-in command `!ponto` (alias `!checkin`), historical timesheet reports (`/attendance`), rankings (`/ranking`), daily presence panel, and history migration.
+   * `cogs/management/`: Manager role telemetry dashboard, log stream inspection, module toggles, and configuration panels/modals (`/management`).
+   * `cogs/security/`: Anti-raid, anti-spam, Anti-Nuke protection, and snapshot-based auto-recovery.
+   * `cogs/tickets/`: Ticket panel, custom categories/options, claiming, ratings, stats, and ranking channel sync.
+   * `cogs/recruitment/`: Team recruitment panel, DM/modal questionnaire, Roblox username verification, and candidate tracking.
+   * `cogs/welcome/`: Configurable welcome and leave visual messages.
+   * `cogs/sync.py`: Manual slash command sync command.
 2. **Database & Data Access Layer (`database/`)**:
-   `DatabaseManager` provides a unified Data Access Layer (DAL) wrapping Tortoise ORM and Aerich migrations. Manages guild setup (`Guild`), user profiles (`User`), server member links (`Member`), attendance check-ins (`Attendance`), and guild metadata (`Metadata`). Features `SafeDateTimeField` for robust SQLite ISO timestamp parsing.
+   `DatabaseManager` provides a unified Data Access Layer (DAL) wrapping Tortoise ORM and Aerich migrations (with SQLite WAL mode and in-memory guild caching). Manages `Guild`, `User`, `Member`, `Attendance`, `Metadata`, `GuildModuleConfig`, `Ticket`, and `TicketStaffStat`. Features `SafeDateTimeField` for robust SQLite ISO timestamp parsing.
 3. **Logging & Utility Subsystem (`utils/`)**:
-   `DequeLogHandler` provides an in-memory ring-buffer logger (default max 500 lines) with error callbacks to prevent memory leaks and track runtime errors. `setup_logging` configures root logger formats and output streams. Additional utilities include `embeds.py` (Discord Embed factories), `views.py` (reusable `discord.ui.View` components), and `constants.py` (shared constants).
+   `DequeLogHandler` provides an in-memory ring-buffer logger (default max 500 lines) with error callbacks to prevent memory leaks and track runtime errors. `setup_logging` configures root logger formats and output streams. Additional utilities include `embeds.py`, `views.py`, `constants.py`, `modules.py`, `bot_personalization.py` (atomic JSON persistence), and `updater.py`.
 
 ---
 

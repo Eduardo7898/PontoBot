@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import time
 from pathlib import Path
@@ -12,6 +13,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import discord
 
 from pontobot.utils.bot_personalization import get_system_color
+
+logger = logging.getLogger(__name__)
 
 PRESENCE_RUNTIME_FILE = Path("data/presence_runtime.json")
 _RUNTIME_CACHE: dict | None = None
@@ -29,7 +32,8 @@ def _load_all() -> dict:
     try:
         data = json.loads(PRESENCE_RUNTIME_FILE.read_text(encoding="utf-8"))
         _RUNTIME_CACHE = data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao ler %s: %s", PRESENCE_RUNTIME_FILE, e)
         _RUNTIME_CACHE = {}
     _RUNTIME_CACHE_PATH = PRESENCE_RUNTIME_FILE
     return _RUNTIME_CACHE

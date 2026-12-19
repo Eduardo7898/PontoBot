@@ -138,11 +138,11 @@ class Ticket(Model):
     """Registro de tickets abertos e fechados por servidor."""
 
     id = fields.IntField(primary_key=True)
-    guild_id = fields.BigIntField(index=True)
+    guild_id = fields.BigIntField(db_index=True)
     ticket_number = fields.IntField()
     channel_id = fields.BigIntField(null=True)
-    opener_id = fields.BigIntField(index=True)
-    staff_id = fields.BigIntField(null=True, index=True)
+    opener_id = fields.BigIntField(db_index=True)
+    staff_id = fields.BigIntField(null=True, db_index=True)
     category = fields.CharField(max_length=64)
     status = fields.CharField(max_length=20, default="open")
     rating = fields.SmallIntField(null=True)
@@ -157,8 +157,8 @@ class TicketStaffStat(Model):
     """Métricas de atendimento e avaliações da equipe em tickets."""
 
     id = fields.IntField(primary_key=True)
-    guild_id = fields.BigIntField(index=True)
-    staff_id = fields.BigIntField(index=True)
+    guild_id = fields.BigIntField(db_index=True)
+    staff_id = fields.BigIntField(db_index=True)
     atendimentos = fields.IntField(default=0)
     total_ratings = fields.IntField(default=0)
     rating_sum = fields.IntField(default=0)

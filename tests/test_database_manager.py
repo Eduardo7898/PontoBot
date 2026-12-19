@@ -30,9 +30,7 @@ async def test_safe_datetime_field_round_trip_from_database():
     """SafeDateTimeField must survive a full write → read cycle via SQLite."""
     from pontobot.database.models import Attendance, Guild, Member, User
 
-    await Guild.create(
-        guild_id=99, master_role_id=1, special_role_id=2, clock_channel_id=3, timezone="UTC"
-    )
+    await Guild.create(guild_id=99, master_role_id=1, special_role_id=2, clock_channel_id=3, timezone="UTC")
     user = await User.create(user_id=1, username="test")
     m = await Member.create(user=user, guild_id=99, nick="test", registered_at=date.today())
     now = datetime.now(UTC)

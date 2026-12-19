@@ -150,7 +150,9 @@ async def test_migrate_guild_attendance_history_recovers_legacy_messages(monkeyp
     )
 
     guild_data = SimpleNamespace(clock_channel_id=100, timezone="UTC")
-    total_members, existing_records, recovered = await migration_mod.migrate_guild_attendance_history(bot, guild, guild_data)
+    total_members, existing_records, recovered = await migration_mod.migrate_guild_attendance_history(
+        bot, guild, guild_data
+    )
     assert (total_members, existing_records, recovered) == (2, 5, 1)
 
 
@@ -159,7 +161,9 @@ async def test_presence_config_view_send_panel(monkeypatch):
     ch = MagicMock(spec=discord.TextChannel, mention="<#100>", send=AsyncMock())
     guild = MagicMock(spec=discord.Guild, id=1, name="Guild", get_channel=MagicMock(return_value=ch))
     inter = MagicMock(spec=discord.Interaction, guild=guild, response=MagicMock(send_message=AsyncMock()))
-    monkeypatch.setattr(mgmt_presence.Guild, "get_or_none", AsyncMock(return_value=SimpleNamespace(clock_channel_id=100)))
+    monkeypatch.setattr(
+        mgmt_presence.Guild, "get_or_none", AsyncMock(return_value=SimpleNamespace(clock_channel_id=100))
+    )
 
     view = mgmt_presence.PresenceConfigView(MagicMock(), owner_id=99)
     await view.send_panel.callback(inter)

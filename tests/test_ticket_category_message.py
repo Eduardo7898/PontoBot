@@ -11,7 +11,6 @@ import pytest
 from pontobot.cogs.management.ticket_category_modal import TicketCategoryMessageModal
 from pontobot.cogs.management.ticket_modal import TicketOptionsManagerView
 from pontobot.cogs.tickets import helpers as ticket_helpers
-from pontobot.cogs.tickets import views as ticket_views
 from pontobot.cogs.tickets.options import get_ticket_options, get_ticket_panel_color, save_ticket_options
 
 
@@ -131,20 +130,28 @@ async def test_close_ticket_dm_and_log_use_panel_color(monkeypatch):
     interaction.response = MagicMock()
     interaction.response.send_message = AsyncMock()
 
-    monkeypatch.setattr(ticket_views, "require_module_enabled", AsyncMock(return_value=True))
-    monkeypatch.setattr(ticket_views, "find_staff", AsyncMock(return_value=None))
-    monkeypatch.setattr(ticket_views, "get_guild_module_config", AsyncMock(return_value=MagicMock(ticket_log_channel_id=555, ticket_support_role_id=None)))
-    monkeypatch.setattr(ticket_views.Ticket, "filter", MagicMock(return_value=MagicMock(first=AsyncMock(return_value=None))))
-    monkeypatch.setattr(ticket_views.asyncio, "sleep", AsyncMock())
+    from pontobot.cogs.tickets import controls_view as ticket_controls
 
-    controls = ticket_views.TicketControls(bot=interaction.client, ticket_number=1)
+    monkeypatch.setattr(ticket_controls, "require_module_enabled", AsyncMock(return_value=True))
+    monkeypatch.setattr(ticket_controls, "find_staff", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        ticket_controls,
+        "get_guild_module_config",
+        AsyncMock(return_value=MagicMock(ticket_log_channel_id=555, ticket_support_role_id=None)),
+    )
+    monkeypatch.setattr(
+        ticket_controls.Ticket, "filter", MagicMock(return_value=MagicMock(first=AsyncMock(return_value=None)))
+    )
+    monkeypatch.setattr(ticket_controls.asyncio, "sleep", AsyncMock())
+
+    controls = ticket_controls.TicketControls(bot=interaction.client, ticket_number=1)
     monkeypatch.setattr(controls, "_context", AsyncMock(return_value=(True, opener.id, None)))
 
     await controls.close_ticket.callback(interaction)
 
     opener.send.assert_awaited_once()
     dm_view = opener.send.call_args.kwargs["view"]
-    assert isinstance(dm_view, ticket_views.TicketRatingView)
+    assert isinstance(dm_view, ticket_controls.TicketRatingView)
     container = next(i for i in dm_view.children if isinstance(i, discord.ui.Container))
     assert container.accent_color == 0x9B59B6
     displays = [i.content for i in container.children if isinstance(i, discord.ui.TextDisplay)]

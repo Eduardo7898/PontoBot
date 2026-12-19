@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import shutil
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_REPO_URL = "https://github.com/Eduardo7898/PontoBot.git"
 
@@ -122,5 +125,6 @@ def schedule_service_restart(service_name: str = "pontobot.service", delay_secon
             start_new_session=True,
         )
         return True
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao agendar reinício do serviço %s: %s", service_name, e)
         return False

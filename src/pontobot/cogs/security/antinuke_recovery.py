@@ -211,9 +211,8 @@ async def recover_deleted_items(
     for c_snap in others:
         try:
             overwrites = _build_overwrites(guild, c_snap.overwrites, role_id_map)
-            category = (
-                cat_id_map.get(c_snap.category_id)
-                or (guild.get_channel(c_snap.category_id) if c_snap.category_id else None)
+            category = cat_id_map.get(c_snap.category_id) or (
+                guild.get_channel(c_snap.category_id) if c_snap.category_id else None
             )
             if not isinstance(category, discord.CategoryChannel):
                 category = None
@@ -239,7 +238,9 @@ async def recover_deleted_items(
                     reason=reason,
                 )
             t_lbl = _CHANNEL_TYPE_LABELS.get(c_snap.channel_type, "canal")
-            cat_lbl = f" / {category.name}" if category else (f" / {c_snap.category_name}" if c_snap.category_name else "")
+            cat_lbl = (
+                f" / {category.name}" if category else (f" / {c_snap.category_name}" if c_snap.category_name else "")
+            )
             report.restored_channels.append(f"#{ch.name} ({t_lbl}{cat_lbl})")
         except (discord.Forbidden, discord.HTTPException) as exc:
             report.failures.append(f"#{c_snap.name} — {_short_error(exc)}")

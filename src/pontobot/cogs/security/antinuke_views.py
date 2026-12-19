@@ -155,3 +155,35 @@ class AntiNukeAlertView(discord.ui.LayoutView):
             else "⚠️ Nenhuma punição pôde ser revertida (verifique permissões/hierarquia)."
         )
         await interaction.response.send_message(msg, ephemeral=True)
+
+
+async def send_antinuke_alert(
+    bot: PontoBot,
+    guild: discord.Guild,
+    log_channel_id: int | None,
+    description: str,
+    accent_color: int,
+    *,
+    offender_id: int,
+    removed_role_ids: list[int],
+    timeout_applied: bool,
+    report: RecoveryReport,
+) -> None:
+    """Envia o alerta visual V2 do Anti-Nuke ao canal de logs configurado."""
+    log_channel = guild.get_channel(log_channel_id) if log_channel_id else None
+    if not isinstance(log_channel, discord.TextChannel):
+        return
+    view = AntiNukeAlertView(
+        bot,
+        "🚨 Ação Anti-Nuke Executada",
+        description,
+        guild.name,
+        accent_color,
+        unix_ts=int(time.time()),
+        offender_id=offender_id,
+        removed_role_ids=removed_role_ids,
+        timeout_applied=timeout_applied,
+        report=report,
+    )
+    with contextlib.suppress(discord.Forbidden, discord.HTTPException):
+        await log_channel.send(view=view, allowed_mentions=discord.AllowedMentions(users=True))

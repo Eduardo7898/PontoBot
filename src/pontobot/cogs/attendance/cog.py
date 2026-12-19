@@ -111,9 +111,7 @@ class Attendance(commands.Cog):
             return
         guild_data = await self.db.get_guild(interaction.guild.id)
         if not guild_data:
-            return await interaction.response.send_message(
-                "⚠️ Este servidor ainda não foi configurado.", ephemeral=True
-            )
+            return await interaction.response.send_message("⚠️ Este servidor ainda não foi configurado.", ephemeral=True)
 
         is_ephemeral = user is not None
 
@@ -132,9 +130,7 @@ class Attendance(commands.Cog):
             validated_date = parse_custom_date(period)
             if not validated_date:
                 desc = "Por favor, use o formato padrão de data: **DD/MM/AAAA**.\n*Exemplo: 23/06/2026*"
-                return await send_error_embed(
-                    self.embed_colors, interaction, "❌ Formato de Data Inválido", desc
-                )
+                return await send_error_embed(self.embed_colors, interaction, "❌ Formato de Data Inválido", desc)
 
             if validated_date > datetime.now(tz).date():
                 return await send_error_embed(

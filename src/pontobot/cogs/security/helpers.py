@@ -90,9 +90,7 @@ async def strip_member_roles(member: discord.Member, guild: discord.Guild, reaso
     """Remove cargos removíveis de um membro, preservando @everyone, gerenciados e superiores ao bot."""
     try:
         keep = [
-            r
-            for r in member.roles
-            if r.is_default() or r.managed or (guild.me is not None and r >= guild.me.top_role)
+            r for r in member.roles if r.is_default() or r.managed or (guild.me is not None and r >= guild.me.top_role)
         ]
         if len(keep) < len(member.roles):
             await member.edit(roles=keep, reason=reason)

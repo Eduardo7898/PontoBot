@@ -193,19 +193,22 @@ async def apply_antinuke_punishment(
             await member.timeout(timedelta(minutes=max(1, timeout_minutes)), reason=reason)
             if removed_ids:
                 return (
-                    f"Teve **{len(removed_ids)} cargo(s)** removidos (Admin) e recebeu "
-                    f"**timeout de {timeout_minutes} min**{above_note}."
-                ), removed_ids, True
+                    (
+                        f"Teve **{len(removed_ids)} cargo(s)** removidos (Admin) e recebeu "
+                        f"**timeout de {timeout_minutes} min**{above_note}."
+                    ),
+                    removed_ids,
+                    True,
+                )
             return f"Recebeu **timeout de {timeout_minutes} min**{above_note}.", [], True
         except (discord.Forbidden, discord.HTTPException):
             if removed_ids:
                 return (
-                    f"Teve **{len(removed_ids)} cargo(s)** removidos, mas falhou ao aplicar timeout"
-                    f"{above_note}."
-                ), removed_ids, False
-            return (
-                f"Não foi possível aplicar timeout (verifique permissões/hierarquia){above_note}."
-            ), [], False
+                    (f"Teve **{len(removed_ids)} cargo(s)** removidos, mas falhou ao aplicar timeout{above_note}."),
+                    removed_ids,
+                    False,
+                )
+            return (f"Não foi possível aplicar timeout (verifique permissões/hierarquia){above_note}."), [], False
 
     removed_ids, above_bot = await strip_member_roles_tracked(member, guild, reason)
     above_note = f" (cargo(s) acima do bot não removidos: {', '.join(above_bot)})" if above_bot else ""

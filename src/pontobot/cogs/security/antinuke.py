@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import time
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING
@@ -24,7 +23,7 @@ from .antinuke_helpers import (
     resolve_audit_executor,
 )
 from .antinuke_recovery import ChannelSnapshot, RecoveryReport, RoleSnapshot, SnapshotStore, recover_deleted_items
-from .antinuke_views import AntiNukeAlertView
+from .antinuke_views import send_antinuke_alert
 
 if TYPE_CHECKING:
     from pontobot import PontoBot
@@ -73,9 +72,7 @@ class AntiNuke(commands.Cog):
             return True
         if executor.id in settings.whitelist_users:
             return True
-        if isinstance(executor, discord.Member) and settings.whitelist_roles:
-            return any(r.id in settings.whitelist_roles for r in executor.roles)
-        return False
+        return isinstance(executor, discord.Member) and any(r.id in settings.whitelist_roles for r in executor.roles)
 
     async def _record_and_evaluate(
         self,
@@ -143,25 +140,20 @@ class AntiNuke(commands.Cog):
         if settings.auto_recovery and (ch_to_restore or roles_to_restore):
             report = await recover_deleted_items(guild, ch_to_restore, roles_to_restore)
 
-        log_channel = guild.get_channel(settings.log_channel_id) if settings.log_channel_id else None
-        if isinstance(log_channel, discord.TextChannel):
-            desc = build_antinuke_log_description(
-                executor, action_key, count, settings.window_seconds, target_desc, punish_detail, report.summary_line()
-            )
-            view = AntiNukeAlertView(
-                self.bot,
-                "🚨 Ação Anti-Nuke Executada",
-                desc,
-                guild.name,
-                get_system_color(),
-                unix_ts=int(time.time()),
-                offender_id=executor.id,
-                removed_role_ids=removed_role_ids,
-                timeout_applied=timeout_ok,
-                report=report,
-            )
-            with contextlib.suppress(discord.Forbidden, discord.HTTPException):
-                await log_channel.send(view=view, allowed_mentions=discord.AllowedMentions(users=True))
+        desc = build_antinuke_log_description(
+            executor, action_key, count, settings.window_seconds, target_desc, punish_detail, report.summary_line()
+        )
+        await send_antinuke_alert(
+            self.bot,
+            guild,
+            settings.log_channel_id,
+            desc,
+            get_system_color(),
+            offender_id=executor.id,
+            removed_role_ids=removed_role_ids,
+            timeout_applied=timeout_ok,
+            report=report,
+        )
 
     @commands.Cog.listener()
     async def on_ready(self) -> None:
@@ -176,38 +168,50 @@ class AntiNuke(commands.Cog):
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
         snap = self.snapshots.get_channel(channel.guild.id, channel.id) or self.snapshots.snapshot_channel(channel)
         await self._record_and_evaluate(
-            channel.guild, "channel_delete", discord.AuditLogAction.channel_delete,
-            f"`#{channel.name}` (`{channel.id}`)", target_id=channel.id, deleted_channel=snap,
+            channel.guild,
+            "channel_delete",
+            discord.AuditLogAction.channel_delete,
+            f"`#{channel.name}` (`{channel.id}`)",
+            target_id=channel.id,
+            deleted_channel=snap,
         )
 
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel: discord.abc.GuildChannel) -> None:
         self.snapshots.upsert_channel(channel)
         await self._record_and_evaluate(
-            channel.guild, "channel_create", discord.AuditLogAction.channel_create,
-            f"`#{channel.name}` (`{channel.id}`)", target_id=channel.id,
+            channel.guild,
+            "channel_create",
+            discord.AuditLogAction.channel_create,
+            f"`#{channel.name}` (`{channel.id}`)",
+            target_id=channel.id,
         )
 
     @commands.Cog.listener()
-    async def on_guild_channel_update(
-        self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel
-    ) -> None:
+    async def on_guild_channel_update(self, before: discord.abc.GuildChannel, after: discord.abc.GuildChannel) -> None:
         self.snapshots.upsert_channel(after)
 
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role: discord.Role) -> None:
         snap = self.snapshots.get_role(role.guild.id, role.id) or self.snapshots.snapshot_role(role)
         await self._record_and_evaluate(
-            role.guild, "role_delete", discord.AuditLogAction.role_delete,
-            f"`@{role.name}` (`{role.id}`)", target_id=role.id, deleted_role=snap,
+            role.guild,
+            "role_delete",
+            discord.AuditLogAction.role_delete,
+            f"`@{role.name}` (`{role.id}`)",
+            target_id=role.id,
+            deleted_role=snap,
         )
 
     @commands.Cog.listener()
     async def on_guild_role_create(self, role: discord.Role) -> None:
         self.snapshots.upsert_role(role)
         await self._record_and_evaluate(
-            role.guild, "role_create", discord.AuditLogAction.role_create,
-            f"`@{role.name}` (`{role.id}`)", target_id=role.id,
+            role.guild,
+            "role_create",
+            discord.AuditLogAction.role_create,
+            f"`@{role.name}` (`{role.id}`)",
+            target_id=role.id,
         )
 
     @commands.Cog.listener()
@@ -215,8 +219,11 @@ class AntiNuke(commands.Cog):
         self.snapshots.upsert_role(after)
         if not before.permissions.administrator and after.permissions.administrator:
             await self._record_and_evaluate(
-                after.guild, "role_admin_grant", discord.AuditLogAction.role_update,
-                f"`@{after.name}` (`{after.id}`)", target_id=after.id,
+                after.guild,
+                "role_admin_grant",
+                discord.AuditLogAction.role_update,
+                f"`@{after.name}` (`{after.id}`)",
+                target_id=after.id,
             )
 
     @commands.Cog.listener()
@@ -228,8 +235,11 @@ class AntiNuke(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member) -> None:
         await self._record_and_evaluate(
-            member.guild, "member_kick", discord.AuditLogAction.kick,
-            f"`{member.name}` (`{member.id}`)", target_id=member.id,
+            member.guild,
+            "member_kick",
+            discord.AuditLogAction.kick,
+            f"`{member.name}` (`{member.id}`)",
+            target_id=member.id,
         )
 
     @commands.Cog.listener()

@@ -81,9 +81,7 @@ def build_daily_presence_view(
         uid = member_db.user.user_id
         discord_member = guild.get_member(uid)
         reg_date = (
-            member_db.registered_at
-            if isinstance(member_db.registered_at, date)
-            else member_db.registered_at.date()
+            member_db.registered_at if isinstance(member_db.registered_at, date) else member_db.registered_at.date()
         )
         if discord_member and special_role_id and any(role.id == special_role_id for role in discord_member.roles):
             present_lines.append(f"✅ <@{uid}> (`Isento`)")

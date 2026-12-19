@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +23,8 @@ from .stats import (
     record_ticket_claim,
     record_ticket_rating,
 )
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "RANKING_COLOR",
@@ -66,7 +70,8 @@ def _load_runtime_all() -> dict:
     try:
         data = json.loads(RUNTIME_CONFIG_FILE.read_text(encoding="utf-8"))
         _RUNTIME_CACHE = data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao ler %s: %s", RUNTIME_CONFIG_FILE, e)
         _RUNTIME_CACHE = {}
     return _RUNTIME_CACHE
 
@@ -89,7 +94,9 @@ def save_runtime_settings(guild_id: int, **kwargs: object) -> dict:
     data[str(guild_id)] = bucket
     _RUNTIME_CACHE = data
     RUNTIME_CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RUNTIME_CONFIG_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_file = RUNTIME_CONFIG_FILE.with_suffix(".tmp")
+    tmp_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_file, RUNTIME_CONFIG_FILE)
     return bucket
 
 
@@ -187,7 +194,8 @@ def build_ticket_open_embed(
     cat_label: str,
     cat_emoji: str,
     created_at: datetime,
-    custom_message: str | None = None, color: int = PANEL_COLOR,
+    custom_message: str | None = None,
+    color: int = PANEL_COLOR,
 ) -> discord.Embed:
     ts = int(created_at.timestamp())
     msg = (

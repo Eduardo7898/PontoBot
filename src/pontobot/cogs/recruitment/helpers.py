@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
 
 import aiohttp
 import discord
+
+logger = logging.getLogger(__name__)
 
 QUESTIONS_FILE = Path(__file__).resolve().parent / "questions.json"
 DEFAULT_QUESTIONS_FILE = Path(__file__).resolve().parent / "default_questions.json"
@@ -52,7 +56,8 @@ def load_questions() -> list[str]:
         return []
     try:
         data = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao ler %s: %s", QUESTIONS_FILE, e)
         return []
     if isinstance(data, dict) and isinstance(data.get("questions"), list):
         return [str(q) for q in data["questions"] if str(q).strip()]
@@ -92,7 +97,8 @@ def _load_json_dict(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao ler %s: %s", path, e)
         return {}
 
 
@@ -127,7 +133,9 @@ def save_recruitment_runtime(guild_id: int, **kwargs: object) -> dict:
     _RUNTIME_CACHE = data
     _RUNTIME_CACHE_PATH = RUNTIME_FILE
     RUNTIME_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RUNTIME_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_file = RUNTIME_FILE.with_suffix(".tmp")
+    tmp_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_file, RUNTIME_FILE)
     return bucket
 
 
@@ -182,7 +190,9 @@ def save_submission_json(guild_id: int, user_id: int, username: str, qa_pairs: l
     )
     data[str(guild_id)] = guild_list[-200:]
     RESPONSES_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RESPONSES_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_file = RESPONSES_FILE.with_suffix(".tmp")
+    tmp_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_file, RESPONSES_FILE)
 
 
 def format_block(texto: str, limite: int = 1024) -> str:
@@ -219,7 +229,8 @@ async def check_roblox_user(username: str) -> dict | None:
                 data = await resp.json()
                 users = data.get("data", [])
                 return users[0] if users else None
-    except Exception:
+    except Exception as e:
+        logger.warning("Falha ao consultar API do Roblox para '%s': %s", username, e)
         return None
     return None
 

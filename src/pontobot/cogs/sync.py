@@ -43,9 +43,7 @@ class Sync(commands.Cog):
             if escopo == "servidor_atual":
                 self.bot.tree.copy_global_to(guild=interaction.guild)
                 synced = await self.bot.tree.sync(guild=interaction.guild)
-                await interaction.followup.send(
-                    f"✅ {len(synced)} comandos sincronizados neste servidor!"
-                )
+                await interaction.followup.send(f"✅ {len(synced)} comandos sincronizados neste servidor!")
             elif escopo == "limpar_duplicados":
                 self.bot.tree.clear_commands(guild=interaction.guild)
                 await self.bot.tree.sync(guild=interaction.guild)

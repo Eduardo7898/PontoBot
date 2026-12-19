@@ -121,9 +121,7 @@ class Security(commands.Cog):
             and guild.me
             and guild.me.guild_permissions.manage_roles
         ):
-            roles_stripped = await strip_member_roles(
-                added_by, guild, "Anti-Raid: Adicionou bot sem autorização."
-            )
+            roles_stripped = await strip_member_roles(added_by, guild, "Anti-Raid: Adicionou bot sem autorização.")
 
         log_channel = await self._get_log_channel(guild)
         if log_channel:
