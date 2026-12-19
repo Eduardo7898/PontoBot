@@ -41,9 +41,9 @@ class DatabaseManager:
 
             try:
                 await command.upgrade(run_in_transaction=True)
-                logger.info("✅ Aerich upgraded or created the database with success.")
+                logger.info("✅ Banco de dados atualizado ou criado pelo Aerich com sucesso.")
             except Exception as upgrade_err:
-                logger.error("❌ Aerich failed to upgrade or create the database: %s", upgrade_err)
+                logger.error("❌ Falha do Aerich ao atualizar ou criar o banco de dados: %s", upgrade_err)
                 raise
 
             default_url = self.config.get("connections", {}).get("default", "")
@@ -53,9 +53,9 @@ class DatabaseManager:
                     "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;"
                 )
 
-            logger.info("💾 Database connection via Tortoise ORM established.")
+            logger.info("💾 Conexão com o banco de dados via Tortoise ORM estabelecida.")
         except Exception as e:
-            logger.error("❌ Structural error connecting to database: %s", e)
+            logger.error("❌ Erro estrutural ao conectar ao banco de dados: %s", e)
             with contextlib.suppress(Exception):
                 await Tortoise.close_connections()
             raise
@@ -65,9 +65,9 @@ class DatabaseManager:
         self._guild_cache.clear()
         try:
             await Tortoise.close_connections()
-            logger.info("💾 Database connections closed.")
+            logger.info("💾 Conexões com o banco de dados encerradas.")
         except Exception as e:
-            logger.warning("⚠️ Error closing database connections: %s", e)
+            logger.warning("⚠️ Erro ao encerrar conexões com o banco de dados: %s", e)
 
     # ------- GUILD MANAGEMENT -------
 
@@ -149,7 +149,7 @@ class DatabaseManager:
         except IntegrityError:
             return False
         except Exception as e:
-            logger.error("❌ Error registering attendance: %s", e)
+            logger.error("❌ Erro ao registrar presença: %s", e)
             return False
 
     async def get_day_attendance(self, guild_id: int, day: date) -> dict[int, time]:

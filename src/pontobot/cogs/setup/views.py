@@ -164,7 +164,7 @@ class SetupWizardView(OwnedView):
                 view=self,
             )
         except Exception as e:
-            logger.error("Error saving guild setup: %s", e)
+            logger.error("Erro ao salvar configuração do servidor: %s", e)
             await interaction.response.edit_message(
                 content="❌ Ocorreu um erro ao salvar a configuração. Por favor, tente novamente mais tarde.",
                 view=None,

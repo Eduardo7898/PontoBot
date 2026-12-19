@@ -54,37 +54,37 @@ async def post_offline_recovery_routine(bot, guild: discord.Guild, guild_data) -
         await remove_absent_users(bot.db, guild.id, server_members)
         await sync_offline_checkins(bot, guild, channel, server_members, guild_data)
     except Exception as e:
-        logger.exception("❌ Error during recovery for guild %s: %s", guild.id, e)
+        logger.exception("❌ Erro durante a recuperação do servidor %s: %s", guild.id, e)
 
 
 async def first_time_guild_onboarding(db, guild: discord.Guild, guild_data) -> None:
     """Routine for new servers: populates the database from scratch without error reports."""
     try:
-        logger.info("📥 Populating initial database records for guild: %s", guild.name)
+        logger.info("📥 Populando registros iniciais no banco de dados para o servidor: %s", guild.name)
         tz = ZoneInfo(guild_data.timezone)
         await db.set_last_verification(guild.id, datetime.now(tz))
-        logger.info("✅ Onboarding successfully completed for %s.", guild.name)
+        logger.info("✅ Configuração inicial concluída com sucesso para %s.", guild.name)
     except Exception as e:
-        logger.exception("❌ Error during onboarding for guild %s: %s", guild.id, e)
+        logger.exception("❌ Erro durante a configuração inicial do servidor %s: %s", guild.id, e)
 
 
 async def remove_absent_users(db, guild_id: int, server_members: set[int]) -> int:
-    logger.info("🧹 Starting database cleanup for left server members...")
+    logger.info("🧹 Iniciando limpeza do banco de dados para membros que saíram do servidor...")
     db_members = await db.get_guild_members(guild_id)
     removed = [m for m in db_members if m.user.user_id not in server_members]
 
     for member in removed:
         await db.remove_member(guild_id, member.user.user_id)
-        logger.info("🗑️ Member %s (%s) removed from guild %s.", member.nick, member.user.user_id, guild_id)
+        logger.info("🗑️ Membro %s (%s) removido do servidor %s.", member.nick, member.user.user_id, guild_id)
 
-    logger.info("✅ Cleanup finished. %d member(s) removed.", len(removed))
+    logger.info("✅ Limpeza concluída. %d membro(s) removido(s).", len(removed))
     return len(removed)
 
 
 async def sync_offline_checkins(
     bot, guild: discord.Guild, channel: discord.TextChannel, server_members: set[int], guild_data
 ) -> None:
-    logger.info("🔎 Scanning text history for missed '!ponto' commands...")
+    logger.info("🔎 Verificando histórico de mensagens por comandos '!ponto' perdidos...")
     tz = ZoneInfo(guild_data.timezone)
     since_when = await bot.db.get_last_verification(guild.id) or (datetime.now(tz) - timedelta(days=7))
 
@@ -124,10 +124,10 @@ async def sync_offline_checkins(
         try:
             await channel.send(embed=report_embed)
         except discord.Forbidden:
-            logger.error("❌ Insufficient permissions to dispatch offline reports to the tracking channel.")
+            logger.error("❌ Permissões insuficientes para enviar relatórios offline no canal de registro.")
 
     await bot.db.set_last_verification(guild.id, datetime.now(tz))
-    logger.info("✅ Sync finalized: %d skipped records recovered.", new_records)
+    logger.info("✅ Sincronização finalizada: %d registro(s) perdido(s) recuperado(s).", new_records)
 
 
 async def process_general_report(

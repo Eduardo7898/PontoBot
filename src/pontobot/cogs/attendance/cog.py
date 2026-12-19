@@ -48,7 +48,7 @@ class Attendance(commands.Cog):
             return
 
         self._has_synced = True
-        logger.info("🔄 Bot started. Running post-offline recovery routine...")
+        logger.info("🔄 Bot iniciado. Executando rotina de recuperação pós-offline...")
         for guild in self.bot.guilds:
             if not await is_module_enabled(guild.id, "presence"):
                 continue
@@ -57,12 +57,12 @@ class Attendance(commands.Cog):
                 today = datetime.now(safe_zoneinfo(guild_data.timezone)).date()
                 if get_daily_log_message_id(guild.id, today.isoformat()) is not None:
                     await upsert_daily_presence_log(self.bot, guild, guild_data, today)
-        logger.info("✅ Initial sync scan completed.")
+        logger.info("✅ Varredura de sincronização inicial concluída.")
 
     @commands.Cog.listener()
     async def on_guild_setup(self, guild: discord.Guild) -> None:
         """Executed ONLY when a new guild completes /setup. Performs guild onboarding."""
-        logger.info("⚡ First-time setup detected for guild: %s (%s)", guild.name, guild.id)
+        logger.info("⚡ Configuração inicial detectada para o servidor: %s (%s)", guild.name, guild.id)
         if guild_data := await self.db.get_guild(guild.id):
             await first_time_guild_onboarding(self.db, guild, guild_data)
 

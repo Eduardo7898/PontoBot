@@ -99,19 +99,19 @@ class PontoBot(commands.Bot):
                 ext_name = path.stem if path.is_file() else path.name
                 try:
                     await self.load_extension(f"{package_name}.cogs.{ext_name}")
-                    logger.info("📦 Extension loaded successfully: %s", ext_name)
+                    logger.info("📦 Extensão carregada com sucesso: %s", ext_name)
                 except Exception as e:
-                    logger.error("❌ Failed to load extension %s: %s", ext_name, e)
+                    logger.error("❌ Falha ao carregar a extensão %s: %s", ext_name, e)
 
         if self.sync_on_startup:
             try:
-                logger.info("🔄 Syncing global application commands...")
+                logger.info("🔄 Sincronizando comandos globais...")
                 synced = await self.tree.sync()
-                logger.info("✅ %d global slash commands synced successfully.", len(synced))
+                logger.info("✅ %d comando(s) slash global(is) sincronizado(s) com sucesso.", len(synced))
             except Exception as e:
-                logger.error("❌ Error syncing global slash commands: %s", e)
+                logger.error("❌ Erro ao sincronizar comandos globais: %s", e)
         else:
-            logger.info("⏩ Skipping global command sync (set SYNC_COMMANDS=true to force sync).")
+            logger.info("⏩ Pulando sincronização global de comandos (defina SYNC_COMMANDS=true para forçar).")
 
     async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
         """Handles errors raised during prefix command execution."""
@@ -121,7 +121,7 @@ class PontoBot(commands.Bot):
             msg = f"Aguarde {error.retry_after:.2f}s para usar o comando novamente."
             await ctx.reply(msg, delete_after=5)
         else:
-            logger.error("Error in command '%s': %s", ctx.command, error)
+            logger.error("Erro no comando '%s': %s", ctx.command, error)
 
     async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
         """Handles errors raised during application (slash) command execution."""
@@ -149,7 +149,7 @@ class PontoBot(commands.Bot):
             return
 
         # 2. Handle generic unexpected errors (Log them and notify user)
-        logger.error("Error in slash command '%s': %s", interaction.command, error)
+        logger.error("Erro no comando slash '%s': %s", interaction.command, error)
 
         err_msg = "❌ Ocorreu um erro inesperado."
         if not interaction.response.is_done():
@@ -187,7 +187,7 @@ class PontoBot(commands.Bot):
         try:
             await self.change_presence(status=status, activity=activity)
         except (discord.HTTPException, OSError) as e:
-            logger.warning("⚠️ Failed to update presence: %s", e)
+            logger.warning("⚠️ Falha ao atualizar presença: %s", e)
 
     @rotate_presence.before_loop
     async def before_rotate_presence(self) -> None:
@@ -197,14 +197,14 @@ class PontoBot(commands.Bot):
         """Handles the bot's successful connection to Discord."""
         if not self.rotate_presence.is_running():
             self.rotate_presence.start()
-        logger.info("✅ Bot is online as: %s", self.user)
+        logger.info("✅ Bot online como: %s", self.user)
 
     async def close(self) -> None:
         """Gracefully shuts down external resources and disconnects the bot."""
         if self.rotate_presence.is_running():
             self.rotate_presence.cancel()
         await close_roblox_session()
-        logger.info("🛑 Bot is shutting down. Cleaning up resources...")
+        logger.info("🛑 Bot desligando. Limpando recursos...")
         await self.db.disconnect()
-        logger.info("🔌 Database connection closed cleanly.")
+        logger.info("🔌 Conexão com o banco de dados encerrada com sucesso.")
         await super().close()

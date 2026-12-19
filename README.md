@@ -2,108 +2,107 @@
   <h1>🎯 PontoBot</h1>
 
   <p align="center">
-    <b>An enterprise-grade automated attendance tracker, frequency reporter, and timesheet manager engineered for Discord servers.</b>
+    <b>Um rastreador automatizado de presença, gerador de relatórios de frequência e gerenciador de folha de ponto de nível empresarial para servidores Discord.</b>
   </p>
 
-  <!-- Shields and Badges Gallery -->
+  <!-- Galeria de Badges -->
   <p align="center">
-    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Version"></a>
+    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Versão do Python"></a>
     <a href="https://discordpy.readthedocs.io/"><img src="https://img.shields.io/badge/Discord.py-2.4%2B-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord.py"></a>
     <a href="https://tortoise.github.io/"><img src="https://img.shields.io/badge/Database-Tortoise%20ORM-EE6C4D?style=for-the-badge&logo=sqlite&logoColor=white" alt="Database ORM"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F5A623?style=for-the-badge" alt="License"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F5A623?style=for-the-badge" alt="Licença"></a>
   </p>
 
   <p align="center">
-    <img src="https://img.shields.io/github/stars/vinifreittas/pontobot?style=flat-square&color=40c463" alt="Stars">
+    <img src="https://img.shields.io/github/stars/vinifreittas/pontobot?style=flat-square&color=40c463" alt="Estrelas">
     <img src="https://img.shields.io/github/issues/vinifreittas/pontobot?style=flat-square&color=ea4335" alt="Issues">
-    <img src="https://img.shields.io/github/last-commit/vinifreittas/pontobot?style=flat-square&color=059669" alt="Last Commit">
+    <img src="https://img.shields.io/github/last-commit/vinifreittas/pontobot?style=flat-square&color=059669" alt="Último Commit">
   </p>
 
 </div>
 
 ---
 
-## 📖 Introduction
+## 📖 Introdução
 
-**PontoBot** is a reliable, high-performance Discord bot engineered to track team attendance, generate comprehensive frequency reports, and streamline organizational data management directly inside your server ecosystem.
+**PontoBot** é um bot de Discord confiável e de alto desempenho, projetado para registrar a presença de equipes, gerar relatórios completos de frequência e simplificar o gerenciamento de dados diretamente no seu servidor.
 
-Built on modern asynchronous architectures utilizing **discord.py** and **Tortoise ORM**, it provides seamless multi-tenant isolation per Discord guild. All server rules, access layers, and operational histories are securely persisted to a zero-configuration SQLite local instance (upgradeable to PostgreSQL). The bot also ships with a full internationalization layer supporting **English** and **Brazilian Portuguese** out of the box, with native Discord slash-command locale integration.
-
----
-
-## 🚀 Key Value Propositions
-
-* **⚡ Zero-Friction Onboarding:** Automated server configuration executed by an intuitive, step-by-step interactive configuration wizard.
-* **⏰ Legacy & Slash Support:** Supports lightning-fast classic text commands (`!ponto`) for active workflows and rich Slash Commands for data inspection.
-* **📊 Granular Reporting Modules:** Export highly customizable timesheet profiles filtered by targeted user, distinct dates, or specific community milestones.
-* **🏆 Leaderboards & Engagement:** Dynamic ranking grids showcasing your most consistent community or team operators.
-* **🛡️ Resilient Recovery Layer:** Built-in fault tolerance that queues and logs disrupted events during brief internet drops or system outages.
-* **🌐 Multilingual:** Native Discord locale detection with full English and Brazilian Portuguese support.
+Construído sobre arquitetura assíncrona moderna com **discord.py** e **Tortoise ORM**, ele oferece isolamento multi-tenant completo por servidor. Todas as regras, níveis de acesso e históricos operacionais são persistidos com segurança em uma instância local SQLite sem necessidade de configuração (podendo ser migrado facilmente para PostgreSQL).
 
 ---
 
-## ⌨️ Command Reference
+## 🚀 Principais Recursos
 
-### Text Commands
+* **⚡ Configuração sem atrito:** Configuração automatizada do servidor por meio de um assistente interativo passo a passo.
+* **⏰ Suporte a Comandos Clássicos e Slash:** Suporta comandos de texto rápidos (`!ponto`) para fluxos ágeis e comandos Slash completos para consulta de dados.
+* **📊 Relatórios Detalhados:** Consulte perfis de frequência filtrados por usuário, datas específicas ou visão geral do servidor.
+* **🏆 Rankings e Engajamento:** Classificação dinâmica destacando os membros mais consistentes no registro de ponto.
+* **🛡️ Camada Resiliente de Recuperação:** Tolerância a falhas integrada que recupera registros perdidos durante quedas de conexão ou indisponibilidades temporárias.
 
-| Command | Operational Scope | Context Description |
+---
+
+## ⌨️ Referência de Comandos
+
+### Comandos de Texto
+
+| Comando | Escopo Operacional | Descrição |
 | :--- | :--- | :--- |
-| `!ponto` (alias `!checkin`) | 📍 Tracking Channel Only | Creates a chronological attendance timestamp for the message author. |
+| `!ponto` (alias `!checkin`) | 📍 Apenas Canal de Registro | Cria um registro cronológico de presença para o autor da mensagem. |
 
-### Slash Commands (`/`)
+### Comandos Slash (`/`)
 
-| Command | Access Layer | Functional Execution |
+| Comando | Nível de Acesso | Descrição |
 | :--- | :--- | :--- |
-| `/setup_pontobot` | ⚙️ Administrator | Initializes the interactive server configuration engine. |
-| `/attendance` | 👥 Member / Admin | Extracts specific historical logs over customizable intervals. |
-| `/ranking` | 🌍 Public | Visualizes community interaction metrics in real-time. |
-| `/management` | 💼 Manager Role | Displays telemetry parameters and raw diagnostic streams. |
+| `/setup_pontobot` | ⚙️ Administrador | Inicia o assistente interativo de configuração do servidor. |
+| `/attendance` | 👥 Membro / Admin | Exibe relatórios históricos de presença com filtros personalizáveis. |
+| `/ranking` | 🌍 Público | Mostra a classificação geral de presença dos membros em tempo real. |
+| `/management` | 💼 Cargo Gerente | Abre o painel de gerenciamento, módulos, métricas e logs do bot. |
 
 ---
 
-## 🛠️ Prerequisites
+## 🛠️ Pré-requisitos
 
-Ensure your host machine fits the following baselines:
+Certifique-se de que o ambiente atende aos seguintes requisitos:
 
-* **Runtime Engine:** Python version `3.12` or higher installed.
-* **Package Manager:** [`uv`](https://docs.astral.sh/uv/) (recommended) or `pip`.
-* **Gateway Credentials:** A distinct Discord Token derived from the official [Discord Developer Portal](https://discord.com/developers/applications).
-* **Gateway Privileges:** Explicit validation for `Message Content` and `Guild Members` Privileged Intents inside your application control panel.
+* **Python:** versão `3.12` ou superior instalada.
+* **Gerenciador de Pacotes:** [`uv`](https://docs.astral.sh/uv/) (recomendado) ou `pip`.
+* **Credenciais:** um Token de bot obtido no [Discord Developer Portal](https://discord.com/developers/applications).
+* **Intents Privilegiadas:** habilite `Message Content` e `Guild Members` no painel da sua aplicação no Discord.
 
 ---
 
-## 📦 Quick Start
+## 📦 Início Rápido
 
-### 1. Clone & Install
+### 1. Clonar e Instalar
 
 ```bash
-# Clone the repository
+# Clone o repositório
 git clone https://github.com/vinifreittas/pontobot.git
 cd pontobot
 
-# Install dependencies via uv (recommended)
+# Instale as dependências com uv (recomendado)
 uv sync
 ```
 
-### 2. Configuration
+### 2. Configuração
 
 > [!IMPORTANT]
-> Never persist raw API credentials directly inside code files. Always supply environment configurations via system environment variables or a secure secret manager.
+> Nunca salve credenciais diretamente nos arquivos de código. Sempre forneça as configurações por variáveis de ambiente ou por um gerenciador de segredos.
 
 ```bash
-export DISCORD_TOKEN="your-super-secret-bot-token"
+export DISCORD_TOKEN="seu-token-secreto-do-bot"
 ```
 
-Optional environment variables:
+Variáveis de ambiente opcionais:
 
-| Variable | Default | Description |
+| Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
-| `DISCORD_TOKEN` | *(required)* | Bot authentication token |
-| `DATABASE_URL` | `sqlite://db.sqlite3` | Tortoise ORM database URL |
-| `SYNC_COMMANDS` | `false` | Sync global slash commands on startup |
-| `LOG_LEVEL` | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `DISCORD_TOKEN` | *(obrigatória)* | Token de autenticação do bot |
+| `DATABASE_URL` | `sqlite://db.sqlite3` | URL de conexão do banco Tortoise ORM |
+| `SYNC_COMMANDS` | `false` | Sincroniza comandos slash globais ao iniciar |
+| `LOG_LEVEL` | `INFO` | Nível de detalhe dos logs (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
-### 3. Run
+### 3. Executar
 
 ```bash
 uv run python main.py
@@ -111,51 +110,49 @@ uv run python main.py
 
 ---
 
-## 🗺️ System Initialization Guide
+## 🗺️ Guia de Inicialização do Servidor
 
-When PontoBot joins your Discord server, complete these setup steps:
+Quando o PontoBot entrar no seu servidor Discord, siga estes passos:
 
-1. Target a safe operational tracking text channel.
-2. Call the administrative initialization command: `/setup_pontobot`.
-3. Provide the following configuration arguments via the interactive wizard:
+1. Defina um canal de texto dedicado para o registro de ponto.
+2. Execute o comando administrativo de configuração: `/setup_pontobot`.
+3. Informe os parâmetros solicitados pelo assistente interativo:
 
 ```
-├── Manager Role    --> Authorized group allowed to call management views
-├── Tag Role        --> Target users subjected to tracking parameters
-├── Target Channel  --> The restricted channel allocated for text check-ins (!ponto)
-└── Timezone        --> Dynamic time offset (e.g., America/Sao_Paulo, Europe/London)
+├── Cargo Master     --> Cargo autorizado a acessar os painéis de gerenciamento
+├── Cargo Especial   --> Cargo com isenção/marcação especial nos relatórios
+├── Canal de Ponto   --> Canal restrito para registro de ponto (!ponto)
+└── Fuso Horário     --> Fuso horário IANA (ex.: America/Sao_Paulo, Europe/Lisbon)
 ```
 
 ---
 
-## 📁 Repository Structure
+## 📁 Estrutura do Repositório
 
 ```
 src/
 └── pontobot/
-    ├── bot.py                    # PontoBot client bootstrap & cog auto-loader
-    ├── cogs/                     # Discord Cog subpackages
-    │   ├── attendance/           # !ponto check-in, /attendance reports, /ranking
-    │   ├── management/           # /management dashboard & log stream
-    │   └── setup/                # /setup_pontobot configuration wizard
-    ├── database/                 # Tortoise ORM models, DatabaseManager DAL, migrations
-    ├── i18n/                     # Internationalization (TranslationManager, PontoBotTranslator, locales/)
-    └── utils/                    # Shared utilities (embeds, logger, views, constants)
-tests/                            # pytest test suite
-main.py                           # Entry point
+    ├── bot.py                    # Inicialização do cliente PontoBot e carregador automático de cogs
+    ├── cogs/                     # Subpacotes de Cogs do Discord
+    │   ├── attendance/           # Registro de ponto (!ponto), relatórios (/attendance) e /ranking
+    │   ├── management/           # Painel /management e visualização de logs
+    │   └── setup/                # Assistente de configuração (/setup_pontobot)
+    ├── database/                 # Modelos Tortoise ORM, DAL DatabaseManager e migrações Aerich
+    └── utils/                    # Utilitários compartilhados (embeds, logger, views, constantes)
+tests/                            # Suíte de testes pytest
+main.py                           # Ponto de entrada
 ```
 
 ---
 
-## 🏗️ Architectural Notes
+## 🏗️ Notas de Arquitetura
 
-* **Data Isolation:** Configuration schemes are parsed per guild. Multiple Discord servers can share a single bot instance completely independently, without data pollution.
-* **Default Database Engine:** Uses SQLite for local zero-configuration deployment. Easily upgradeable to PostgreSQL via the `DATABASE_URL` environment variable and Tortoise ORM configuration.
-* **Internationalization:** The `PontoBotTranslator` integrates with Discord's native locale detection to render slash command descriptions and response strings in the user's locale. The guild's configured language (`Guild.language`) is persisted in the database and used as a fallback when a Discord locale is not available.
-* **Dependency Direction:** `database / utils / i18n` ← `cogs` ← `bot` ← `main.py`. Lower layers never import from higher ones.
+* **Isolamento de Dados:** As configurações são armazenadas por servidor. Vários servidores Discord podem compartilhar uma mesma instância do bot de forma totalmente independente.
+* **Banco de Dados Padrão:** Utiliza SQLite para implantação local sem configuração. Pode ser migrado facilmente para PostgreSQL via variável `DATABASE_URL`.
+* **Direção de Dependências:** `database / utils` ← `cogs` ← `bot` ← `main.py`. Camadas inferiores nunca importam camadas superiores.
 
 ---
 
-## ⚖️ License
+## ⚖️ Licença
 
-Distributed completely open-source under the guidelines of the **MIT License**. For complete compliance requirements, see the full [LICENSE](LICENSE) file.
+Distribuído como código aberto sob a **Licença MIT**. Para mais detalhes, consulte o arquivo [LICENSE](LICENSE).

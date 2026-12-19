@@ -22,7 +22,7 @@ class DequeLogHandler(logging.Handler):
     def get_recent_lines(self, count: int | None = 12) -> str:
         """Returns recent log lines in chronological order (or all if count is None)."""
         lines = list(self.buffer)[-count:] if count else list(self.buffer)
-        return "\n".join(lines) or "No logs recorded yet."
+        return "\n".join(lines) or "Nenhum log registrado ainda."
 
 
 # Global instance
