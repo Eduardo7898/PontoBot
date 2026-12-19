@@ -100,12 +100,23 @@ class GuildModuleConfig(Model):
     raid_protection_enabled = fields.BooleanField(default=True)
     antiraid_punish_mode = fields.CharField(max_length=32, default="strip_roles")
     anti_spam_enabled = fields.BooleanField(default=True)
+    antinuke_enabled = fields.BooleanField(default=True)
+    antinuke_punish_mode = fields.CharField(max_length=32, default="strip_roles")
+    antinuke_timeout_minutes = fields.IntField(default=30)
+    antinuke_window_seconds = fields.IntField(default=10)
+    antinuke_auto_recovery = fields.BooleanField(default=True)
+    antinuke_log_channel_id = fields.BigIntField(null=True)
+    antinuke_whitelist_users = fields.TextField(default="[]")
+    antinuke_whitelist_roles = fields.TextField(default="[]")
+    antinuke_action_limits = fields.TextField(default="{}")
 
     # Boas-vindas e Saídas
     welcome_channel_id = fields.BigIntField(null=True)
     leave_channel_id = fields.BigIntField(null=True)
     welcome_embed_color = fields.IntField(null=True)
     welcome_banner_url = fields.TextField(null=True)
+    leave_embed_color = fields.IntField(null=True)
+    leave_banner_url = fields.TextField(null=True)
 
     # Tickets
     ticket_category_id = fields.BigIntField(null=True)

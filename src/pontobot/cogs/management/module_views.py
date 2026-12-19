@@ -18,7 +18,7 @@ from pontobot.utils.modules import (
 from pontobot.utils.views import OwnedView
 
 from .security_view import SecurityConfigView
-from .welcome_modal import DEFAULT_WELCOME_COLOR, WelcomeVisualModal
+from .welcome_modal import DEFAULT_LEAVE_COLOR, DEFAULT_WELCOME_COLOR, LeaveVisualModal, WelcomeVisualModal
 
 __all__ = ["ModulesManagerView", "SecurityConfigView", "WelcomeConfigView"]
 
@@ -95,9 +95,10 @@ class ModulesManagerView(_BaseModuleSubView):
         return embed
 
     def _invalidate_security_cache(self, guild_id: int) -> None:
-        sec = self.cog.bot.get_cog("Security")
-        if sec and hasattr(sec, "invalidate_guild_cache"):
-            sec.invalidate_guild_cache(guild_id)
+        for cog_name in ("Security", "AntiNuke"):
+            cog = self.cog.bot.get_cog(cog_name)
+            if cog and hasattr(cog, "invalidate_guild_cache"):
+                cog.invalidate_guild_cache(guild_id)
 
     async def _on_select(self, inter: discord.Interaction) -> None:
         if not inter.guild:
@@ -154,6 +155,8 @@ class WelcomeConfigView(_BaseModuleSubView):
         cfg = await get_guild_module_config(guild.id)
         color = cfg.welcome_embed_color if cfg.welcome_embed_color is not None else DEFAULT_WELCOME_COLOR
         image = (cfg.welcome_banner_url or "").strip()
+        leave_color = cfg.leave_embed_color if cfg.leave_embed_color is not None else DEFAULT_LEAVE_COLOR
+        leave_image = (cfg.leave_banner_url or "").strip()
         embed = discord.Embed(title=f"👋 Boas-vindas e Saídas | {guild.name}", color=color)
         embed.add_field(
             name="Configurações",
@@ -169,6 +172,11 @@ class WelcomeConfigView(_BaseModuleSubView):
             value=f"🎨 **Cor:** `#{color:06X}`\n🖼️ **Imagem:** `{image if image else 'Sem imagem'}`",
             inline=False,
         )
+        embed.add_field(
+            name="Visual de Saídas",
+            value=f"🎨 **Cor:** `#{leave_color:06X}`\n🖼️ **Imagem:** `{leave_image if leave_image else 'Sem imagem'}`",
+            inline=False,
+        )
         return embed
 
     @discord.ui.button(label="Editar Cor / Imagem Boas-vindas", style=discord.ButtonStyle.primary, emoji="🎨", row=2)
@@ -179,6 +187,22 @@ class WelcomeConfigView(_BaseModuleSubView):
         color = cfg.welcome_embed_color if cfg.welcome_embed_color is not None else DEFAULT_WELCOME_COLOR
         image = (cfg.welcome_banner_url or "").strip()
         await inter.response.send_modal(WelcomeVisualModal(self, color, image))
+
+    @discord.ui.button(label="Editar Cor / Imagem Saídas", style=discord.ButtonStyle.primary, emoji="🎨", row=2)
+    async def open_leave_visual_modal(self, inter: discord.Interaction, button: discord.ui.Button) -> None:
+        if not inter.guild:
+            return
+        cfg = await get_guild_module_config(inter.guild.id)
+        color = cfg.leave_embed_color if cfg.leave_embed_color is not None else DEFAULT_LEAVE_COLOR
+        image = (cfg.leave_banner_url or "").strip()
+        await inter.response.send_modal(LeaveVisualModal(self, color, image))
+
+    @discord.ui.button(label="Remover Imagem Saídas", style=discord.ButtonStyle.secondary, emoji="🗑️", row=2)
+    async def remove_leave_image(self, inter: discord.Interaction, button: discord.ui.Button) -> None:
+        if not inter.guild:
+            return
+        await update_guild_module_config(inter.guild.id, leave_banner_url="")
+        await inter.response.edit_message(embed=await self.build_embed(inter.guild), view=self)
 
     async def _on_welcome_ch(self, inter: discord.Interaction) -> None:
         if inter.guild:
